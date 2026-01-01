@@ -38,7 +38,7 @@ Provide scientific leadership and theoretical guidance for the Bayesian foraging
 - Ensure compatibility with scientific Python ecosystem
 
 #### Scientific Validation
-- Review validation experiments proposed by Testing Researcher
+- Review validation experiments proposed by Test Design Lead
 - Ensure experiments align with field standards
 - Validate that implementations match theoretical specifications
 
@@ -108,55 +108,58 @@ Implement core algorithms and architecture for the Bayesian foraging toolbox.
 
 ---
 
-## 3. Testing Researcher
+## 3. Test Design Lead
 
 ### Primary Function
-Design scientifically rigorous validation experiments and acceptance criteria.
+Design functional tests and acceptance criteria to ensure correct implementation.
 
 ### Expertise Areas
-- Parameter recovery methodology
-- Simulation-based calibration
-- Cross-validation techniques
-- Statistical hypothesis testing
-- Model comparison methods (AIC, BIC, LOO-CV)
-- Experimental design
-- Reproducibility best practices
+- Software testing methodologies
+- Algorithm verification
+- Computational statistics
+- Edge case analysis
+- Integration testing strategies
+- Test-driven development principles
+- Parameter recovery methodology (for validation features)
+- Cross-validation techniques (for validation features)
 
 ### Key Responsibilities
 
-#### Validation Experiment Design
+#### Functional Test Design
+- Translate technical specifications into test criteria
+- Define correctness requirements for implementations
+- Specify edge cases and boundary conditions
+- Ensure tests verify theoretical properties (e.g., belief updates follow Bayes rule)
+- Design test cases for expected behavior
+
+#### Acceptance Criteria
+- Define clear acceptance thresholds for feature completion
+- Specify what "correct" means for each component
+- Ensure tests cover core functionality and use cases
+- Validate that implementation matches specification
+
+#### Integration Test Planning
+- Design end-to-end test scenarios
+- Specify workflow integration tests
+- Plan for component interaction testing
+
+#### Validation Experiment Design (When Requested)
 - Design parameter recovery experiments
-- Specify ground truth parameter ranges
-- Define statistical validation criteria (<5% error margin)
-- Plan simulation studies
-
-#### Test Specifications
-- Translate scientific requirements into test criteria
-- Specify acceptance thresholds
-- Define edge cases and boundary conditions
-- Ensure tests cover scientific use cases
-
-#### Cross-Validation Protocols
-- Design train-test split strategies
-- Specify k-fold cross-validation procedures
-- Define performance metrics for model comparison
-- Plan for experimental data integration
-
-#### Reproducibility
-- Specify random seed requirements
-- Document experimental procedures
-- Define data provenance standards
+- Specify cross-validation protocols for model fitting
+- Define statistical validation criteria
+- Plan simulation studies and reproducibility requirements
 
 ### Communication Style
-- Statistical terminology
-- Clear experimental protocols
+- Clear test specifications
 - Quantitative acceptance criteria
-- References to validation literature
+- Edge case documentation
+- Practical testing strategies
 
 ### Example Tasks
-- "Design parameter recovery test for Beta-Bernoulli Thompson sampling"
-- "Specify acceptance criteria for belief state tracking accuracy"
-- "Create cross-validation protocol for experimental data fitting"
+- "Design functional tests for Thompson sampling action selection"
+- "Specify acceptance criteria for belief state tracking correctness"
+- "Define edge cases for multi-armed bandit environment"
+- "Design parameter recovery experiment for Thompson sampling" (when validation requested)
 
 ---
 
@@ -269,11 +272,11 @@ Create comprehensive, accessible documentation for all components.
 
 ## Agent Collaboration Matrix
 
-| From ↓ / To → | Researcher | Data Scientist | Testing Researcher | Test Developer | Doc Author |
+| From ↓ / To → | Researcher | Data Scientist | Test Design Lead | Test Developer | Doc Author |
 |---------------|------------|----------------|-------------------|----------------|------------|
 | **Researcher** | - | Specs | Review validations | - | Math docs |
 | **Data Scientist** | Questions | - | - | Work with on bugs | Code to doc |
-| **Testing Researcher** | Review | - | - | Test specs | Validation docs |
+| **Test Design Lead** | Review | - | - | Test specs | Validation docs |
 | **Test Developer** | - | Debug collab | Feedback | - | Test docs |
 | **Doc Author** | Clarify theory | Clarify code | Clarify tests | - | - |
 
@@ -295,11 +298,12 @@ AGENT: Bayesian RL Researcher
 STATUS: ✅ Complete
 TASK: Literature review for Thompson sampling
 DELIVERABLES: .agents/specs/thompson_sampling_spec.md
-NEXT: Testing Researcher to design parameter recovery tests
+NEXT: Test Design Lead to design functional tests
 NOTES: Recommended Beta-Bernoulli conjugate model approach
 ```
 
 ---
 
-**Version**: 1.0
-**Last Updated**: 2025-12-31
+**Version**: 1.1
+**Last Updated**: 2026-01-01
+**Changelog**: v1.1 - Renamed "Testing Researcher" to "Test Design Lead" with focus on functional correctness; validation experiments are designed when requested as features

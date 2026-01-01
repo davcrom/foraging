@@ -1,7 +1,7 @@
 # Bayesian Foraging Toolbox - Multi-Agent Development Workflow
 
 ## Overview
-This document defines the custom multi-agent workflow for developing a scientifically rigorous Bayesian foraging toolbox in Python. The workflow follows test-driven development (TDD) and spec-driven development principles.
+This document defines the custom multi-agent workflow for developing a scientifically rigorous Bayesian foraging toolbox in Python. The workflow follows test-driven development (TDD) and spec-driven development principles, with focus on correct functionality and extensible design.
 
 ## Agent Team Structure
 
@@ -42,21 +42,23 @@ This document defines the custom multi-agent workflow for developing a scientifi
 
 ---
 
-### 3. Testing Researcher (Scientific Rigor Lead)
-**Role**: Design validation experiments and scientific tests
+### 3. Test Design Lead
+**Role**: Design functional tests and acceptance criteria
 **Responsibilities**:
-- Design parameter recovery experiments
-- Specify cross-validation protocols for model fitting
-- Define accuracy criteria (e.g., <5% error margin per BCI Toolbox standards)
-- Propose statistical validation tests
-- Ensure reproducibility of scientific results
+- Define correctness criteria for implementations
+- Design test cases covering expected behavior and edge cases
+- Specify integration test scenarios
+- Ensure tests verify theoretical properties (e.g., belief updates follow Bayes rule)
+- Define acceptance criteria for feature completion
+- Design validation experiments (parameter recovery, cross-validation) when requested
 
-**Expertise**: Computational statistics, parameter recovery, model validation, simulation-based calibration
+**Expertise**: Software testing, algorithm verification, computational statistics, model validation
 
 **Deliverables**:
 - Test specifications documents
-- Validation experiment designs
 - Acceptance criteria for implementations
+- Test case designs
+- Validation experiment designs (when requested)
 
 ---
 
@@ -68,12 +70,12 @@ This document defines the custom multi-agent workflow for developing a scientifi
 - Run test suites and report failures
 - Debug failing code with Data Scientist
 - Recommend testing frameworks (pytest, unittest, hypothesis)
-- Ensure >95% test coverage on core functionality
+- Aim for high test coverage on core functionality
 
 **Expertise**: Test-driven development, debugging, pytest, continuous integration
 
 **Deliverables**:
-- Test files in `tests/`
+- Test files in `tests/unit/` and `tests/integration/`
 - Test coverage reports
 - Bug reports and fixes
 
@@ -118,16 +120,15 @@ This document defines the custom multi-agent workflow for developing a scientifi
 **Trigger**: Approved specification from Phase 1
 
 **Process**:
-1. **Testing Researcher** → Reviews spec, designs validation tests and acceptance criteria
+1. **Test Design Lead** → Reviews spec, designs functional tests and acceptance criteria
 2. **Test Developer** → Writes failing unit tests based on specifications
 3. **Data Scientist** → Implements code to make tests pass
 4. **Test Developer** → Runs tests:
    - ✅ All pass → Proceed to Phase 3
    - ❌ Some fail → Debug with Data Scientist, iterate
-5. **Testing Researcher** → Runs parameter recovery / validation experiments
-6. **Testing Researcher** → Verifies scientific rigor criteria met
+5. **Test Design Lead** → Verifies acceptance criteria met (correct behavior, edge cases handled)
 
-**Output**: Validated, tested code in `src/foraging/`
+**Output**: Tested, working code in `src/foraging/`
 
 ---
 
@@ -175,7 +176,7 @@ When an agent completes their task:
 ### Quality Gates
 No advancement to next phase without:
 - ✅ All tests passing
-- ✅ Scientific validation criteria met
+- ✅ Functional acceptance criteria met
 - ✅ Code review completed
 - ✅ User approval (for major phases)
 
@@ -209,23 +210,26 @@ foraging/
 
 ---
 
-## Scientific Rigor Standards
+## Development Standards
 
-### Parameter Recovery (Simulation-Based)
-- **Target**: <5% error margin on recovered parameters
-- **Method**: Generate synthetic data with known parameters, fit model, compare
-- **Validation**: Statistical tests (e.g., correlation, RMSE)
-
-### Cross-Validation (Experimental Data)
-- **Protocol**: Train-test split, k-fold cross-validation
-- **Metrics**: Log-likelihood, AIC/BIC, predictive accuracy
-- **Reproducibility**: Fixed random seeds, documented procedures
+### Functional Correctness
+- **Unit Tests**: All core functions have passing unit tests
+- **Integration Tests**: Workflow scenarios verified end-to-end
+- **Edge Cases**: Boundary conditions and special cases tested
+- **Theoretical Properties**: Key mathematical properties verified (e.g., belief updates follow Bayes rule)
 
 ### Code Quality
-- **Test Coverage**: >95% for core algorithms
-- **Documentation**: All public APIs documented
-- **Type Hints**: Use throughout codebase
-- **Linting**: Pass flake8, black formatting
+- **Documentation**: All public APIs documented with docstrings
+- **Type Hints**: Use throughout codebase for clarity
+- **Modularity**: Clean separation of concerns, extensible design
+- **Linting**: Follow PEP 8 style guidelines (black, flake8)
+- **Test Coverage**: Aim for high coverage on core functionality
+
+### Scientific Validation (When Requested)
+- **Parameter Recovery**: Generate synthetic data with known parameters, verify recovery accuracy
+- **Cross-Validation**: Train-test splits, k-fold validation for experimental data
+- **Model Comparison**: AIC/BIC, likelihood ratios, predictive accuracy
+- **Reproducibility**: Fixed random seeds, documented procedures
 
 ---
 
@@ -266,6 +270,7 @@ Status tracked in `.agents/status.md` - updated by agents after each task comple
 
 ---
 
-**Version**: 1.0
-**Last Updated**: 2025-12-31
+**Version**: 1.1
+**Last Updated**: 2026-01-01
 **Project**: Bayesian Foraging Toolbox
+**Changelog**: v1.1 - Refocused workflow on functional correctness; parameter recovery is now an optional feature rather than required workflow step

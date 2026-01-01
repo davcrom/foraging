@@ -31,7 +31,7 @@ The Researcher will present literature findings and recommendations. You review 
 
 ### Step 4: Follow the Workflow
 Once you approve the specification, the workflow proceeds automatically:
-1. **Testing Researcher** designs validation tests
+1. **Test Design Lead** designs functional tests
 2. **Test Developer** writes tests first (TDD)
 3. **Data Scientist** implements code
 4. **Test Developer** runs tests and debugs
@@ -70,7 +70,7 @@ CONTEXT: See specification in .agents/specs/thompson_sampling_spec.md
 **Output**: `.agents/specs/[feature]_spec.md`
 
 ### Phase 2: Test-First Development
-**Testing Researcher**: Designs validation experiments
+**Test Design Lead**: Designs functional tests and acceptance criteria
 **Test Developer**: Writes failing tests
 **Data Scientist**: Implements code to pass tests
 **Test Developer**: Validates and debugs
@@ -124,8 +124,8 @@ Shows completed tasks from status file.
    - Action selection policy
    - File: `.agents/specs/thompson_sampling_spec.md`
 
-4️⃣ **Testing Researcher** designs tests:
-   - Parameter recovery experiment
+4️⃣ **Test Design Lead** designs tests:
+   - Functional correctness tests
    - Belief tracking accuracy tests
    - Edge case scenarios
    - File: `.agents/test_plans/thompson_sampling_tests.md`
@@ -141,7 +141,7 @@ Shows completed tasks from status file.
 
 7️⃣ **Test Developer** validates:
    - All unit tests pass
-   - Parameter recovery within 5% error
+   - Acceptance criteria met
    - Generates coverage report
 
 8️⃣ **Documentation Author** documents:
@@ -191,7 +191,7 @@ No progression without:
 - ✅ Literature review approved by you
 - ✅ Technical specification approved by you
 - ✅ All tests passing
-- ✅ Scientific validation criteria met (e.g., parameter recovery <5% error)
+- ✅ Functional acceptance criteria met
 - ✅ Code review completed
 - ✅ Documentation complete
 
@@ -249,5 +249,6 @@ The Researcher will take it from there!
 
 ---
 
-**Version**: 1.0
-**Last Updated**: 2025-12-31
+**Version**: 1.1
+**Last Updated**: 2026-01-01
+**Changelog**: v1.1 - Updated to reflect focus on functional correctness; "Testing Researcher" renamed to "Test Design Lead"
