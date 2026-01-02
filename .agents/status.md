@@ -7,9 +7,9 @@
 
 ## Current Workflow State
 
-**Phase**: Documentation
-**Active Agent**: Documentation Author
-**Waiting On**: Final review
+**Phase**: Complete
+**Active Agent**: None
+**Waiting On**: User review / next feature request
 
 ---
 
@@ -26,21 +26,23 @@
 - **Deliverables**:
   - `src/foraging/environments/base.py`
   - `src/foraging/environments/restless_bandit.py`
+  - `src/foraging/utils/simulation.py`
 
 ### Test Designer
 - **Status**: ✅ Complete
-- **Last Task**: Designed 59 functional tests
+- **Last Task**: Designed 72 functional tests
 - **Deliverable**: `.agents/test_plans/restless_bandit_env_tests.md`
 
 ### Test Developer
 - **Status**: ✅ Complete
-- **Last Task**: Implemented and ran all tests (59/59 passing)
-- **Deliverable**: `tests/unit/environments/test_restless_bandit.py`
+- **Last Task**: Implemented and ran all tests (72/72 passing)
+- **Deliverables**:
+  - `tests/unit/environments/test_restless_bandit.py`
+  - `tests/unit/utils/test_simulation.py`
 
 ### Documentation Author
-- **Status**: 🔄 In Progress
-- **Last Task**: Docstrings in code complete
-- **Next Task**: Final review
+- **Status**: ✅ Complete
+- **Last Task**: Updated specification and docstrings
 
 ---
 
@@ -52,11 +54,13 @@
 - ✅ Dependency policy added to workflow docs
 - ✅ uv environment created with `fenv` alias
 - ✅ RestlessBanditEnv specification written
-- ✅ Test plan created (59 test cases)
+- ✅ Test plan created
 - ✅ Tests implemented (TDD)
 - ✅ RestlessBanditEnv implemented
 - ✅ BaseForagingEnv base class created
-- ✅ All 59 tests passing
+- ✅ Refactored: generate_world() for latent state generation
+- ✅ simulate_session() utility for agent-environment interaction
+- ✅ All 72 tests passing
 
 ---
 
@@ -69,17 +73,22 @@
 - Visit tracking for agent behavior analysis
 - History as pandas DataFrame
 - Reproducible with seed parameter
+- `generate_world()` for pre-generating latent states (counterfactual analysis)
 
 ### BaseForagingEnv
 - Reusable base class for future environments
-- Provides: tracking, history (DataFrame), generate_session()
+- Provides: tracking, history (DataFrame)
+
+### Simulation Utility
+- `simulate_session()` in `foraging.utils`
+- Separates policy execution from environment definition
+- Enables testing multiple policies on same environment
 
 ---
 
-## Pending Tasks
+## Design Principle
 
-- 📋 Final documentation review
-- 📋 Update setup.py with pandas dependency
+Environment classes generate the world state; simulation utilities run policies through them.
 
 ---
 

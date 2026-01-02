@@ -8,6 +8,7 @@ Bernoulli distributions conditioned on site activation state.
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 
 from foraging.environments.base import BaseForagingEnv
 
@@ -308,3 +309,73 @@ class RestlessBanditEnv(BaseForagingEnv):
 
         self.active_site = self._rng.choice(self.n_sites, p=probs)
         self.active_duration = 0
+
+    def generate_world(self, n_attempts: int) -> pd.DataFrame:
+        """Pre-generate the latent world state independent of agent choices.
+
+        Generates the sequence of active sites and pre-samples reward outcomes
+        at all sites for each attempt. This allows counterfactual analysis
+        ("what if I had chosen differently?") and testing multiple policies
+        on the same environment realization.
+
+        Parameters
+        ----------
+        n_attempts : int
+            Number of attempts to generate.
+
+        Returns
+        -------
+        pd.DataFrame
+            DataFrame with columns:
+            - "active_site": which site was active at each attempt
+            - "reward_0", "reward_1", ...: pre-sampled reward for each site
+        """
+        # Store current state to restore later
+        original_rng_state = self._rng.bit_generator.state
+        original_active_site = self.active_site
+        original_active_duration = self.active_duration
+
+        # Reset environment state for generation
+        self._initialize_env_state()
+
+        # Pre-allocate arrays
+        active_sites = np.zeros(n_attempts, dtype=int)
+        rewards = np.zeros((n_attempts, self.n_sites), dtype=int)
+
+        for t in range(n_attempts):
+            # Record current active site
+            active_sites[t] = self.active_site
+
+            # Pre-sample rewards at all sites
+            for site in range(self.n_sites):
+                p = self.p_active if site == self.active_site else self.p_inactive
+                rewards[t, site] = int(self._rng.random() < p)
+
+            # Execute state transition
+            old_active = self.active_site
+            self._transition()
+
+            # Check for forced switch
+            self.active_duration += 1
+            if (
+                self.max_active_duration is not None
+                and self.active_duration >= self.max_active_duration
+                and self.active_site == old_active
+            ):
+                self._force_transition()
+
+            # Reset duration if switched
+            if self.active_site != old_active:
+                self.active_duration = 0
+
+        # Build DataFrame
+        data = {"active_site": active_sites}
+        for site in range(self.n_sites):
+            data[f"reward_{site}"] = rewards[:, site]
+
+        # Restore original state
+        self._rng.bit_generator.state = original_rng_state
+        self.active_site = original_active_site
+        self.active_duration = original_active_duration
+
+        return pd.DataFrame(data)

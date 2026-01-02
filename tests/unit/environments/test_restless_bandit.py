@@ -386,43 +386,76 @@ class TestReset:
         assert env.p_active == 0.6
 
 
-class TestGenerateSession:
-    """Tests for session generation."""
+class TestGenerateWorld:
+    """Tests for world state pre-generation."""
 
-    def test_generate_session_length(self):
-        env = RestlessBanditEnv(seed=42)
-        result = env.generate_session(n_attempts=100)
+    def test_generate_world_length(self):
+        env = RestlessBanditEnv(n_sites=3, seed=42)
+        result = env.generate_world(n_attempts=100)
         assert isinstance(result, pd.DataFrame)
         assert len(result) == 100
 
-    def test_generate_session_with_policy(self):
+    def test_generate_world_columns(self):
         env = RestlessBanditEnv(n_sites=3, seed=42)
-        # Policy that always chooses site 2
-        policy = lambda e: 2
-        result = env.generate_session(n_attempts=10, policy=policy)
-        np.testing.assert_array_equal(result["attempt"].values, np.full(10, 2))
+        result = env.generate_world(n_attempts=10)
+        expected_cols = ["active_site", "reward_0", "reward_1", "reward_2"]
+        assert list(result.columns) == expected_cols
 
-    def test_generate_session_default_policy(self):
+    def test_generate_world_active_sites_valid(self):
+        env = RestlessBanditEnv(n_sites=4, seed=42)
+        result = env.generate_world(n_attempts=100)
+        assert all(0 <= s < 4 for s in result["active_site"])
+
+    def test_generate_world_rewards_binary(self):
         env = RestlessBanditEnv(n_sites=3, seed=42)
-        result = env.generate_session(n_attempts=100)
-        # Random uniform should hit all sites
-        assert set(result["attempt"].values) == {0, 1, 2}
+        result = env.generate_world(n_attempts=100)
+        for site in range(3):
+            assert set(result[f"reward_{site}"].unique()).issubset({0, 1})
 
-    def test_generate_session_reproducible(self):
+    def test_generate_world_reproducible(self):
         env1 = RestlessBanditEnv(n_sites=3, seed=42)
         env2 = RestlessBanditEnv(n_sites=3, seed=42)
-        r1 = env1.generate_session(n_attempts=50)
-        r2 = env2.generate_session(n_attempts=50)
-        np.testing.assert_array_equal(r1["reward"].values, r2["reward"].values)
-        np.testing.assert_array_equal(r1["active_site"].values, r2["active_site"].values)
+        r1 = env1.generate_world(n_attempts=50)
+        r2 = env2.generate_world(n_attempts=50)
+        pd.testing.assert_frame_equal(r1, r2)
 
-    def test_generate_session_resets_first(self):
-        env = RestlessBanditEnv(seed=42)
+    def test_generate_world_cyclic_transitions(self):
+        env = RestlessBanditEnv(n_sites=4, transition_matrix="cyclic", initial_site=0, seed=42)
+        result = env.generate_world(n_attempts=8)
+        # Should cycle: 0, 1, 2, 3, 0, 1, 2, 3
+        expected = [0, 1, 2, 3, 0, 1, 2, 3]
+        np.testing.assert_array_equal(result["active_site"].values, expected)
+
+    def test_generate_world_deterministic_rewards(self):
+        env = RestlessBanditEnv(
+            n_sites=2, p_active=1.0, p_inactive=0.0,
+            p_stay=1.0, initial_site=0, seed=42
+        )
+        result = env.generate_world(n_attempts=10)
+        # Site 0 is always active, so reward_0 should always be 1
+        np.testing.assert_array_equal(result["reward_0"].values, np.ones(10))
+        # Site 1 is never active, so reward_1 should always be 0
+        np.testing.assert_array_equal(result["reward_1"].values, np.zeros(10))
+
+    def test_generate_world_preserves_env_state(self):
+        env = RestlessBanditEnv(n_sites=3, seed=42)
         env.step(0)
-        env.step(0)
-        result = env.generate_session(n_attempts=10)
-        # Should have reset, so history matches session
-        assert len(result) == 10
+        env.step(1)
+        original_n_attempts = env.n_attempts
+        original_active = env.active_site
+        env.generate_world(n_attempts=100)
+        # Environment state should be preserved
+        assert env.n_attempts == original_n_attempts
+        assert env.active_site == original_active
+
+    def test_generate_world_counterfactual(self):
+        """Test that we can use generate_world for counterfactual analysis."""
+        env = RestlessBanditEnv(n_sites=2, p_active=1.0, p_inactive=0.0, seed=42)
+        world = env.generate_world(n_attempts=10)
+        # For each attempt, the reward at the active site should be 1
+        for t in range(10):
+            active = world.loc[t, "active_site"]
+            assert world.loc[t, f"reward_{active}"] == 1
 
 
 class TestEdgeCases:

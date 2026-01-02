@@ -151,18 +151,40 @@ Execute one attempt.
   4. Execute state transition
   5. Return reward and info
 
-#### `generate_session(n_attempts: int, policy: Callable | None = None) -> pd.DataFrame`
-Pre-generate an entire session.
-- **Input**:
-  - `n_attempts`: Number of attempts
-  - `policy`: Optional callable `policy(env) -> int` returning site choice. If None, uses random uniform policy.
-- **Returns**: DataFrame matching `history` structure
+#### `generate_world(n_attempts: int) -> pd.DataFrame`
+Pre-generate the latent world state independent of agent choices.
+- **Input**: `n_attempts` - Number of attempts to generate
+- **Returns**: DataFrame with columns:
+  - `active_site`: which site was active at each attempt
+  - `reward_0`, `reward_1`, ...: pre-sampled reward for each site
+- **Use cases**:
+  - Ground truth for model fitting
+  - Counterfactual analysis
+  - Testing multiple policies on same environment realization
 
 #### `_transition() -> None` (private)
 Execute one state transition according to transition matrix.
 
 #### `_force_transition() -> None` (private)
 Force transition to a different site (used when max_active_duration exceeded).
+
+---
+
+## Simulation Utility
+
+The `simulate_session` function in `foraging.utils` provides agent-environment interaction:
+
+```python
+from foraging.utils import simulate_session
+
+simulate_session(env, n_attempts, policy=None, reset=True) -> pd.DataFrame
+```
+
+- **env**: The environment to simulate
+- **n_attempts**: Number of attempts
+- **policy**: Optional callable `policy(env) -> int`. If None, random uniform.
+- **reset**: Whether to reset environment first (default: True)
+- **Returns**: Environment history DataFrame
 
 ---
 
@@ -183,13 +205,19 @@ The current design restricts to one active site but is structured for extension:
 
 - `src/foraging/environments/base.py` - Base class with shared functionality
 - `src/foraging/environments/restless_bandit.py` - RestlessBanditEnv implementation
+- `src/foraging/utils/simulation.py` - simulate_session utility function
 
 ### Class Hierarchy
 
 `RestlessBanditEnv` inherits from `BaseForagingEnv`, which provides:
 - Common tracking attributes (n_attempts, last_site, last_reward, visit_length)
 - History tracking as pandas DataFrame
-- `generate_session()` method (reusable across environments)
+
+### Design Principle
+
+Environment classes generate the world state; simulation utilities run policies through them. This separation enables:
+- Counterfactual analysis with `generate_world()`
+- Flexible policy testing with `simulate_session()`
 
 ---
 

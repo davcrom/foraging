@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 from abc import ABC, abstractmethod
-from typing import Callable
 
 import numpy as np
 import pandas as pd
@@ -12,7 +11,7 @@ import pandas as pd
 class BaseForagingEnv(ABC):
     """Abstract base class for foraging environments.
 
-    Provides common functionality for session generation and history tracking.
+    Provides common functionality for history tracking.
     Subclasses must implement step() and reset() methods.
 
     Attributes
@@ -80,32 +79,3 @@ class BaseForagingEnv(ABC):
     def step(self, site: int) -> tuple[int, dict]:
         """Execute one attempt at the specified site."""
         pass
-
-    def generate_session(
-        self, n_attempts: int, policy: Callable[[BaseForagingEnv], int] | None = None
-    ) -> pd.DataFrame:
-        """Pre-generate an entire session.
-
-        Parameters
-        ----------
-        n_attempts : int
-            Number of attempts to generate.
-        policy : callable or None
-            Function that takes the environment and returns a site index.
-            If None, uses random uniform policy.
-
-        Returns
-        -------
-        pd.DataFrame
-            DataFrame with columns: attempt, reward, active_site, visit_length
-        """
-        self.reset()
-
-        if policy is None:
-            policy = lambda env: env._rng.integers(0, env.n_sites)
-
-        for _ in range(n_attempts):
-            site = policy(self)
-            self.step(site)
-
-        return self.history
