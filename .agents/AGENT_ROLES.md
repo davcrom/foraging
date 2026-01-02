@@ -89,6 +89,7 @@ Implement core algorithms and architecture for the Bayesian foraging toolbox.
 - Follow PEP 8 style guidelines
 - Use type hints throughout
 - Ensure code is testable (dependency injection, etc.)
+- **Dependency Policy**: Only use core data science packages (numpy, scipy, scikit-learn, pandas, matplotlib). No additional dependencies without explicit user approval.
 
 #### Simulation & Visualization
 - Create simulation scripts for experiments

@@ -225,6 +225,11 @@ foraging/
 - **Linting**: Follow PEP 8 style guidelines (black, flake8)
 - **Test Coverage**: Aim for high coverage on core functionality
 
+### Dependency Policy
+- **Core Dependencies Only**: Limit dependencies to the basic Python data science toolkit (numpy, scipy, scikit-learn, pandas, matplotlib)
+- **No Unnecessary Dependencies**: Do not introduce additional packages unless absolutely necessary for functionality that cannot be achieved with core dependencies
+- **Justify New Dependencies**: Any new dependency beyond the core toolkit must be explicitly justified and approved by the user
+
 ### Scientific Validation (When Requested)
 - **Parameter Recovery**: Generate synthetic data with known parameters, verify recovery accuracy
 - **Cross-Validation**: Train-test splits, k-fold validation for experimental data

@@ -12,3 +12,10 @@ Follow the multi-agent TDD workflow defined in these documents. The workflow req
 4. Documentation after tests pass
 
 Do not skip phases or implement code without an approved specification.
+
+## Dependency Policy
+
+Only use dependencies from the basic Python data science toolkit:
+- numpy, scipy, scikit-learn, pandas, matplotlib
+
+Do NOT introduce additional packages unless absolutely necessary and explicitly approved by the user.
