@@ -104,7 +104,7 @@ class RestlessBanditEnv(BaseForagingEnv):
         self.p_active = p_active
         self.p_inactive = p_inactive
         self.max_active_duration = max_active_duration
-        self._p_stay = p_stay
+        self.p_stay = p_stay
         self._initial_site = initial_site
 
         # Initialize base class (sets up RNG and tracking)
@@ -135,31 +135,32 @@ class RestlessBanditEnv(BaseForagingEnv):
         n = self.n_sites
 
         if preset == "uniform":
-            T = np.full((n, n), (1 - self._p_stay) / (n - 1) if n > 1 else 1.0)
-            np.fill_diagonal(T, self._p_stay if n > 1 else 1.0)
+            T = np.full((n, n), (1 - self.p_stay) / (n - 1) if n > 1 else 1.0)
+            np.fill_diagonal(T, self.p_stay if n > 1 else 1.0)
 
         elif preset == "cyclic":
             T = np.zeros((n, n))
             for i in range(n):
-                T[i, (i + 1) % n] = 1.0
+                T[i, i] = self.p_stay
+                T[i, (i + 1) % n] = 1 - self.p_stay
 
         elif preset == "random_walk":
             T = np.zeros((n, n))
             if n == 1:
                 T[0, 0] = 1.0
             elif n == 2:
-                T = np.full((2, 2), (1 - self._p_stay))
-                np.fill_diagonal(T, self._p_stay)
+                T = np.full((2, 2), (1 - self.p_stay))
+                np.fill_diagonal(T, self.p_stay)
             else:
                 for i in range(n):
-                    T[i, i] = self._p_stay
+                    T[i, i] = self.p_stay
                     left = (i - 1) % n
                     right = (i + 1) % n
-                    T[i, left] = (1 - self._p_stay) / 2
-                    T[i, right] = (1 - self._p_stay) / 2
+                    T[i, left] = (1 - self.p_stay) / 2
+                    T[i, right] = (1 - self.p_stay) / 2
 
         elif preset == "sticky":
-            sticky_p_stay = max(self._p_stay, 0.9)
+            sticky_p_stay = max(self.p_stay, 0.9)
             T = np.full((n, n), (1 - sticky_p_stay) / (n - 1) if n > 1 else 1.0)
             np.fill_diagonal(T, sticky_p_stay if n > 1 else 1.0)
 
@@ -379,3 +380,4 @@ class RestlessBanditEnv(BaseForagingEnv):
         self.active_duration = original_active_duration
 
         return pd.DataFrame(data)
+

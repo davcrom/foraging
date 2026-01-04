@@ -72,8 +72,9 @@ class TestTransitionMatrix:
             off_diag = [T[i, j] for j in range(3) if j != i]
             np.testing.assert_array_almost_equal(off_diag, np.full(2, 0.2))
 
-    def test_cyclic_matrix(self):
-        env = RestlessBanditEnv(n_sites=4, transition_matrix="cyclic")
+    def test_cyclic_matrix_deterministic(self):
+        """Cyclic with p_stay=0 should always transition to next site."""
+        env = RestlessBanditEnv(n_sites=4, transition_matrix="cyclic", p_stay=0.0)
         T = env.transition_matrix
         expected = np.array([
             [0, 1, 0, 0],
@@ -82,6 +83,37 @@ class TestTransitionMatrix:
             [1, 0, 0, 0],
         ], dtype=float)
         np.testing.assert_array_equal(T, expected)
+
+    def test_cyclic_matrix_with_p_stay(self):
+        """Cyclic preset should respect p_stay."""
+        env = RestlessBanditEnv(n_sites=4, transition_matrix="cyclic", p_stay=0.8)
+        T = env.transition_matrix
+        assert T.shape == (4, 4)
+        np.testing.assert_array_almost_equal(T.sum(axis=1), np.ones(4))
+        np.testing.assert_array_almost_equal(np.diag(T), np.full(4, 0.8))
+        # Off-diagonal: only next site has probability (1 - p_stay)
+        for i in range(4):
+            next_site = (i + 1) % 4
+            assert T[i, next_site] == pytest.approx(0.2)
+            for j in range(4):
+                if j != i and j != next_site:
+                    assert T[i, j] == 0.0
+
+    def test_cyclic_transition_statistics_with_p_stay(self):
+        """Cyclic transitions should stay with probability p_stay."""
+        env = RestlessBanditEnv(
+            n_sites=4, transition_matrix="cyclic", p_stay=0.7,
+            initial_site=0, seed=42
+        )
+        stays = 0
+        n_trials = 1000
+        for _ in range(n_trials):
+            before = env.active_site
+            env.step(0)
+            if env.active_site == before:
+                stays += 1
+        rate = stays / n_trials
+        assert 0.65 <= rate <= 0.75, f"Expected ~0.7 stay rate, got {rate}"
 
     def test_random_walk_matrix(self):
         env = RestlessBanditEnv(n_sites=4, transition_matrix="random_walk", p_stay=0.5)
@@ -163,7 +195,11 @@ class TestStateTransitions:
         assert env.active_site != initial
 
     def test_cyclic_transition_sequence(self):
-        env = RestlessBanditEnv(n_sites=4, transition_matrix="cyclic", initial_site=0, seed=42)
+        """Cyclic with p_stay=0 should deterministically cycle through sites."""
+        env = RestlessBanditEnv(
+            n_sites=4, transition_matrix="cyclic", p_stay=0.0,
+            initial_site=0, seed=42
+        )
         sites = [env.active_site]
         for _ in range(4):
             env.step(0)
@@ -330,7 +366,10 @@ class TestHistory:
         np.testing.assert_array_equal(env.history["reward"].values, [r1, r2])
 
     def test_history_records_active_sites(self):
-        env = RestlessBanditEnv(n_sites=4, transition_matrix="cyclic", initial_site=0, seed=42)
+        env = RestlessBanditEnv(
+            n_sites=4, transition_matrix="cyclic", p_stay=0.0,
+            initial_site=0, seed=42
+        )
         env.step(0)
         env.step(0)
         env.step(0)
@@ -420,7 +459,11 @@ class TestGenerateWorld:
         pd.testing.assert_frame_equal(r1, r2)
 
     def test_generate_world_cyclic_transitions(self):
-        env = RestlessBanditEnv(n_sites=4, transition_matrix="cyclic", initial_site=0, seed=42)
+        """Cyclic with p_stay=0 should deterministically cycle in generate_world."""
+        env = RestlessBanditEnv(
+            n_sites=4, transition_matrix="cyclic", p_stay=0.0,
+            initial_site=0, seed=42
+        )
         result = env.generate_world(n_attempts=8)
         # Should cycle: 0, 1, 2, 3, 0, 1, 2, 3
         expected = [0, 1, 2, 3, 0, 1, 2, 3]
