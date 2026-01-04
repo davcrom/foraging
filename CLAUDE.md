@@ -1,21 +1,16 @@
 # Claude Instructions
 
-Before implementing any feature in this project, read the workflow documentation:
-- `.agents/WORKFLOW.md` - Development workflow
-- `.agents/HOW_TO_USE.md` - How to activate agents
-- `.agents/status.md` - Current project status
+## Workflow
 
-Follow the multi-agent TDD workflow defined in these documents. The workflow requires:
-1. Starting with the Bayesian RL Researcher for literature review and specification
-2. User approval before proceeding to implementation
-3. Test-first development (write tests before code)
-4. Documentation after tests pass
+Follow TDD workflow in `.agents/WORKFLOW.md`. Check `.agents/status.md` for current state.
 
-Do not skip phases or implement code without an approved specification.
+**Requirements:**
+1. Specification before implementation (user approval required)
+2. Tests before code
+3. No implementation without approved spec
 
-## Dependency Policy
+## Dependencies
 
-Only use dependencies from the basic Python data science toolkit:
-- numpy, scipy, scikit-learn, pandas, matplotlib
+Only use: numpy, scipy, scikit-learn, pandas, matplotlib
 
-Do NOT introduce additional packages unless absolutely necessary and explicitly approved by the user.
+No additional packages without explicit user approval.
