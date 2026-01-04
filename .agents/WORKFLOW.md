@@ -41,6 +41,9 @@ See `/home/crombie/code/branco-weiss/main/full.txt` for full research proposal.
 
 - Use unicode symbols for math (e.g., α, β, θ, Σ, ∈, →), not LaTeX
 - Explain technical jargon when first introduced (e.g., "HMM filtering (recursive Bayesian updates over hidden states)")
+- Define ALL variables explicitly before using them
+- Write for an audience with only basic RL and Bayesian statistics knowledge
+- Be complete and explicit; avoid assuming the reader can fill in gaps
 
 ## Quality Gates
 

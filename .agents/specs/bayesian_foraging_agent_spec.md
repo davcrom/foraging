@@ -1,9 +1,9 @@
 # Technical Specification: Bayesian Foraging Agent
 
-**Version**: 0.3
+**Version**: 0.5
 **Author**: Researcher
 **Date**: 2026-01-04
-**Status**: Awaiting User Approval
+**Status**: Awaiting User Approval (INTEGRATE-AND-RESET + Dirichlet integration)
 
 ---
 
@@ -83,6 +83,165 @@ b_predicted = Tᵀ @ b_posterior
 - Failure at site s: b_posterior[s] ← b_prior[s] × (1 - p_active), then renormalize
 
 This captures Vertechi et al.'s insight: rewards provide certainty (reset), failures accumulate evidence.
+
+### Alternative: INTEGRATE-AND-RESET Framework
+
+The HMM filtering approach above assumes the agent *knows* the task structure (mutual exclusivity, emission probabilities). A more biologically plausible model captures how animals *learn* this structure through experience.
+
+**The INTEGRATE-AND-RESET model** (Cazettes et al., 2023, Nature Neuroscience) provides a general framework for evidence accumulation that encompasses both model-free and model-based strategies:
+
+**Core equation**:
+```
+x_{t+1} = g(oₜ₊₁) × xₜ + c(oₜ₊₁)
+```
+
+Where:
+- **xₜ**: Internal state (e.g., evidence for leaving)
+- **g(outcome)**: Gain factor - how much previous evidence carries forward
+  - g = 0: Complete reset (forget everything)
+  - g = 1: Full accumulation (remember everything)
+  - 0 < g < 1: Leaky integration (gradual forgetting)
+- **c(outcome)**: Contribution - how much new evidence adds
+- **outcome**: Either "reward" or "failure"
+
+**Four basis strategies emerge from different (g, c) combinations**:
+
+| Strategy | g_reward | g_fail | c_reward | c_fail | Behavior |
+|----------|----------|--------|----------|--------|----------|
+| Consecutive failures | 0 | 1 | 0 | 1 | Count failures since last reward |
+| Consecutive rewards | 1 | 0 | 1 | 0 | Count rewards since last failure |
+| Count | 1 | 1 | 1 | 1 | Total attempt count |
+| Negative value | 1 | 1 | -1 | 1 | Net failures minus rewards |
+
+**Key insight: g(reward) as the "sparseness parameter"**
+
+The gain on rewards, g_reward, controls how the agent treats the reward structure:
+
+- **g_reward → 0**: Rewards *reset* evidence. This implies mutual exclusivity - if this site just rewarded, belief concentrates here and other sites become unlikely. The agent behaves as if only one site can be active.
+
+- **g_reward → 1**: Rewards *accumulate*. Each site's estimate is independent - reward at site A says nothing about site B. The agent tracks per-site reward rates separately.
+
+- **0 < g_reward < 1**: Intermediate - rewards partially reset, allowing soft competition between sites.
+
+This framework answers the question: "How does the animal discover mutual exclusivity?" Rather than assuming HMM structure, the agent learns g_reward from experience. If the environment has mutual exclusivity (restless bandit), g_reward → 0 will emerge as optimal.
+
+**Discussion points for implementation**:
+
+1. **Should g be fixed or learned?**
+   - Fixed: Simpler, can compare behavioral signatures across g values
+   - Learned: More flexible, g becomes a meta-parameter the agent infers about environment structure
+   - Hybrid: Initialize with prior, update slowly based on prediction errors
+
+2. **Per-site g or global g?**
+   - Global g: All sites share same integration dynamics (parsimonious)
+   - Per-site g: Could capture if some sites behave differently (more complex)
+   - Recommendation: Start with global g for parsimony
+
+3. **Coupling mechanism across sites**:
+   - When site A is rewarded with g_reward ≈ 0, what happens to estimates at other sites?
+   - Options:
+     - Independent decay: Other sites' evidence decays at their own rate
+     - Competitive normalization: Total evidence across sites sums to constant
+     - Explicit coupling: Reward at A directly reduces estimates at B, C, ...
+   - The coupling mechanism determines how mutual exclusivity manifests behaviorally
+
+**Limitation**: The reset mechanism only affects the *current* site. When site A is rewarded and its evidence resets, nothing automatically happens to evidence at sites B, C, etc. Mutual exclusivity requires an additional mechanism to couple sites together.
+
+### Integrating INTEGRATE-AND-RESET with Dirichlet Priors
+
+To capture the "single site active" structure, we combine:
+1. **INTEGRATE-AND-RESET**: Temporal dynamics of evidence at each site
+2. **Dirichlet prior**: Spatial competition enforcing sparsity across sites
+
+**The integrated model**:
+
+Each site i maintains raw evidence xᵢ updated via INTEGRATE-AND-RESET:
+```
+xᵢ(t+1) = g(oₜ₊₁) × xᵢ(t) + c(oₜ₊₁)    if site i was visited
+xᵢ(t+1) = xᵢ(t)                         otherwise (or with decay)
+```
+
+These raw values are then transformed into beliefs through a Dirichlet-informed normalization:
+
+**Option A: Dirichlet-weighted softmax**
+```
+bᵢ = (αᵢ + xᵢ) / Σⱼ(αⱼ + xⱼ)
+```
+Where α is a learned Dirichlet concentration vector. When α is small (sparse prior), the normalization amplifies differences - high evidence at one site suppresses others.
+
+**Option B: Concentration parameter as sparsity control**
+```
+bᵢ ∝ exp(xᵢ / τ)    normalized across sites
+```
+Where τ (temperature) controls sparsity:
+- τ → 0: Winner-take-all (extreme mutual exclusivity)
+- τ → ∞: Uniform (no competition)
+- τ learned from experience
+
+**Option C: Standard Dirichlet-Multinomial conjugate updates**
+
+Treat site activity as a categorical variable with Dirichlet prior:
+```
+π ~ Dirichlet(α)              # Prior/posterior over which site is active
+P(active = i) = E[πᵢ] = αᵢ / Σⱼαⱼ
+```
+
+Update rule (standard conjugate update - symmetric for all outcomes):
+```
+When reward received at site i:
+    α[i] += 1                 # Count observation at rewarding site
+
+Optional forgetting (applied symmetrically to ALL sites):
+    α = α₀ + γ × (α - α₀)     # Decay toward prior, 0 < γ < 1
+```
+
+The mutual exclusivity emerges from:
+- **Small α₀** (e.g., 0.1 per site): Prior expects sparse activity
+- **Asymmetric observations**: Rewards only occur at the active site, so counts naturally concentrate
+
+This is biologically principled: the agent simply counts rewards at each site. The structure (mutual exclusivity) emerges from the environment's statistics, not from asymmetric update rules.
+
+**Why both mechanisms are needed**:
+
+| Component | What it captures | Learned parameter |
+|-----------|------------------|-------------------|
+| INTEGRATE-AND-RESET | How evidence accumulates/resets over time | g (gain), c (contribution) |
+| Dirichlet prior | Competition between sites (mutual exclusivity) | α₀ (concentration/sparsity) |
+
+The animal learns:
+- **g_reward**: How much to "reset" on reward (temporal dynamics)
+- **α₀**: How sparse the active site distribution is (spatial structure)
+
+Together, these allow the agent to discover that (1) rewards reset evidence (via g), and (2) only one site tends to be active at a time (via α₀).
+
+**Proposed combined update**:
+
+When visiting site i and receiving outcome o:
+```
+# 1. Update raw evidence at visited site (INTEGRATE-AND-RESET)
+x[i] = g(o) × x[i] + c(o)
+
+# 2. Update Dirichlet counts (only on reward - this is symmetric,
+#    the asymmetry comes from the environment, not the update rule)
+if o == reward:
+    α[i] += 1
+
+# 3. Compute belief by combining evidence with Dirichlet prior
+b[i] ∝ (α[i] / Σα) × f(x[i])   # Dirichlet expectation weighted by evidence
+b = b / sum(b)                  # normalize
+```
+
+**Discussion points (updated)**:
+
+4. **Which Dirichlet formulation?**
+   - Option A (additive): Simple, interpretable
+   - Option B (temperature): Single sparsity parameter
+   - Option C (conjugate): Most principled, structure emerges from data
+
+5. **How does Dirichlet α interact with INTEGRATE-AND-RESET g?**
+   - Both contribute to mutual exclusivity but at different levels
+   - g controls temporal reset; α controls spatial competition
+   - Could start with one fixed, learn the other
 
 ### Level 2: Transition Structure Belief (Dirichlet-Multinomial)
 
@@ -426,5 +585,5 @@ No additional dependencies beyond core data science toolkit.
 ---
 
 **AGENT**: Researcher
-**STATUS**: Draft v0.3 - Awaiting User Approval
-**NEXT**: User review → QC Engineer writes tests → Lead Developer implements
+**STATUS**: Draft v0.5 - Awaiting User Approval (INTEGRATE-AND-RESET + Dirichlet integration)
+**NEXT**: User review → Resolve discussion points → QC Engineer writes tests → Lead Developer implements
