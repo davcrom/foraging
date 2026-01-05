@@ -1,8 +1,8 @@
-"""Bayesian foraging agent with INTEGRATE-AND-RESET + Dirichlet inference."""
+"""Bayesian foraging agent with integrate-and-reset evidence accumulation."""
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Callable
 
 import numpy as np
 
@@ -10,80 +10,96 @@ from foraging.agents.base import BaseForagingAgent
 
 
 class BayesianForagingAgent(BaseForagingAgent):
-    """Bayesian RL agent for hidden Markov restless bandit foraging.
+    """Bayesian RL agent for restless bandit foraging.
+
+    Uses Dirichlet-Multinomial inference with flexible integrate-and-reset
+    evidence accumulation and optional Thompson sampling.
 
     Two-level inference:
-    - Level 1: Site activity belief via INTEGRATE-AND-RESET + Dirichlet
-    - Level 2: Transition matrix via Dirichlet-Multinomial
+    - Level 1: Site activity belief via Dirichlet inference
+    - Level 2: Transition dynamics via Dirichlet-Multinomial
 
     Parameters
     ----------
     n_sites : int
         Number of foraging sites.
-    g_reward : float
-        Gain on reward (0=reset, 1=accumulate).
-    g_fail : float
-        Gain on failure.
-    c_reward : float
-        Evidence contribution from reward.
-    c_fail : float
-        Evidence contribution from failure.
-    tau : float
-        Evidence temperature for exp(-x/τ) transform.
-    alpha_0 : float
-        Dirichlet prior concentration (sparseness).
-    T_alpha_0 : float
-        Transition matrix prior concentration.
-    x_decay : float
-        Decay factor for evidence at non-visited sites (0-1). 1.0 = no decay,
-        0.95 = moderate decay. Represents growing uncertainty about sites
-        not recently visited.
-    beta : float
-        Decision temperature (0=greedy, 1=sample, >1=explore).
-    seed : int or None
+    g_reward : float, default=1.0
+        Evidence gain on reward (1=accumulate, 0=reset).
+    c_reward : float, default=1.0
+        Evidence increment on reward.
+    g_fail : float, default=1.0
+        Evidence gain on failure.
+    c_fail : float, default=0.0
+        Evidence increment on failure.
+    alpha_0 : float, default=0.1
+        Dirichlet prior concentration (fixed).
+    T_alpha_0 : float, default=1.0
+        Transition prior concentration (fixed).
+    beta : float, default=1.0
+        Softmax temperature (0=greedy, >1=explore).
+    thompson_sampling_belief : bool, default=True
+        Sample π ~ Dirichlet(α) vs use E[π].
+    thompson_sampling_transitions : bool, default=True
+        Sample T ~ Dirichlet vs use E[T].
+    evidence_transform : callable or None, default=None
+        Transform x to evidence (None=identity).
+    evidence_decay : float, default=1.0
+        Uniform decay rate for all evidence [0, 1].
+    seed : int or None, default=None
         Random seed for reproducibility.
     """
 
     def __init__(
         self,
         n_sites: int,
-        g_reward: float = 0.0,
+        g_reward: float = 1.0,
+        c_reward: float = 1.0,
         g_fail: float = 1.0,
-        c_reward: float = 0.0,
-        c_fail: float = 1.0,
-        tau: float = 1.0,
+        c_fail: float = 0.0,
         alpha_0: float = 0.1,
         T_alpha_0: float = 1.0,
-        x_decay: float = 1.0,
         beta: float = 1.0,
+        thompson_sampling_belief: bool = True,
+        thompson_sampling_transitions: bool = True,
+        evidence_transform: Callable[[np.ndarray], np.ndarray] | None = None,
+        evidence_decay: float = 1.0,
         seed: int | None = None,
     ) -> None:
         super().__init__(n_sites=n_sites, seed=seed)
 
-        # Parameter validation (AC10-AC13)
-        if tau <= 0:
-            raise ValueError(f"tau must be > 0, got {tau}")
+        # Parameter validation
         if alpha_0 <= 0:
             raise ValueError(f"alpha_0 must be > 0, got {alpha_0}")
         if T_alpha_0 <= 0:
             raise ValueError(f"T_alpha_0 must be > 0, got {T_alpha_0}")
-        if not 0 <= x_decay <= 1:
-            raise ValueError(f"x_decay must be in [0, 1], got {x_decay}")
+        if not 0 <= evidence_decay <= 1:
+            raise ValueError(
+                f"evidence_decay must be in [0, 1], got {evidence_decay}"
+            )
+        if evidence_transform is not None and not callable(evidence_transform):
+            raise TypeError(
+                f"evidence_transform must be callable or None, "
+                f"got {type(evidence_transform)}"
+            )
 
-        # INTEGRATE-AND-RESET parameters
+        # Integrate-and-reset parameters
         self.g_reward = g_reward
-        self.g_fail = g_fail
         self.c_reward = c_reward
+        self.g_fail = g_fail
         self.c_fail = c_fail
 
         # Dirichlet parameters
-        self.tau = tau
         self.alpha_0 = alpha_0
         self.T_alpha_0 = T_alpha_0
-        self.x_decay = x_decay  # Evidence decay for non-visited sites
 
-        # Decision parameter
+        # Decision parameters
         self.beta = beta
+        self.thompson_sampling_belief = thompson_sampling_belief
+        self.thompson_sampling_transitions = thompson_sampling_transitions
+
+        # Evidence parameters
+        self.evidence_transform = evidence_transform
+        self.evidence_decay = evidence_decay
 
         # Initialize state
         self.reset()
@@ -92,27 +108,79 @@ class BayesianForagingAgent(BaseForagingAgent):
         """Reset agent to initial state."""
         self.x = np.zeros(self.n_sites)
         self.T_alpha = self.T_alpha_0 * np.ones((self.n_sites, self.n_sites))
-        self._update_belief()
+        self._compute_belief()
         self.current_site = None
         self._pi_previous = self.belief.copy()
 
-    def _update_belief(self) -> None:
-        """Compute belief from evidence and transitions."""
-        # Step 2: Transform to pseudo-counts
-        pseudo_counts = np.exp(-self.x / self.tau)
+    def _compute_belief(self) -> None:
+        """Compute belief from current evidence and transitions."""
+        # Apply optional transform
+        if self.evidence_transform is not None:
+            evidence = self.evidence_transform(self.x)
+        else:
+            evidence = self.x
 
-        # Step 3: Dirichlet-Multinomial update
-        alpha = self.alpha_0 + pseudo_counts
-        pi_posterior = alpha / alpha.sum()
+        # Compute Dirichlet posterior
+        alpha = self.alpha_0 + evidence
 
-        # Step 4: Predict through transitions
-        self.belief = self.expected_T.T @ pi_posterior
+        # Sample or use mean
+        if self.thompson_sampling_belief:
+            pi = self._rng.dirichlet(alpha)
+        else:
+            pi = alpha / alpha.sum()
+
+        # Get transition matrix
+        if self.thompson_sampling_transitions:
+            T = self.sample_T()
+        else:
+            T = self.expected_T
+
+        # Forward prediction
+        self.belief = T.T @ pi
 
     @property
     def expected_T(self) -> np.ndarray:
         """Expected transition matrix E[T]."""
         row_sums = self.T_alpha.sum(axis=1, keepdims=True)
         return self.T_alpha / row_sums
+
+    def act(self) -> int:
+        """Choose site to visit via softmax sampling.
+
+        Returns
+        -------
+        int
+            The site index to visit.
+        """
+        # Apply uniform evidence decay
+        if self.evidence_decay < 1.0:
+            self.x *= self.evidence_decay
+
+        # Store current belief for transition learning
+        self._pi_previous = self.belief.copy()
+
+        # Softmax action selection
+        if self.beta == 0:
+            self.current_site = int(np.argmax(self.belief))
+            return self.current_site
+
+        # Compute softmax probabilities
+        with np.errstate(divide="ignore", over="ignore", invalid="ignore"):
+            log_belief = np.where(self.belief > 0, np.log(self.belief), -np.inf)
+
+        log_p = log_belief / self.beta
+
+        # Numerical stability: subtract max before exp
+        valid_mask = self.belief > 0
+        if np.any(valid_mask):
+            max_log_p = np.max(log_p[valid_mask])
+            log_p = log_p - max_log_p
+
+        p = np.where(self.belief > 0, np.exp(log_p), 0.0)
+        p = p / p.sum()
+
+        self.current_site = self._rng.choice(self.n_sites, p=p)
+        return self.current_site
 
     def observe(self, site: int, reward: int) -> None:
         """Update agent after observing outcome.
@@ -127,53 +195,21 @@ class BayesianForagingAgent(BaseForagingAgent):
         if not 0 <= site < self.n_sites:
             raise ValueError(f"Site {site} out of range [0, {self.n_sites})")
 
-        # Store previous belief for transition learning
-        self._pi_previous = self.belief.copy()
+        # Update transition matrix (single entry)
+        prev_site = np.argmax(self._pi_previous)
+        self.T_alpha[prev_site, site] += 1.0
 
-        # Decay evidence for NON-VISITED sites (uncertainty grows over time)
-        if self.x_decay < 1.0:
-            decay_mask = np.ones(self.n_sites, dtype=bool)
-            decay_mask[site] = False
-            self.x[decay_mask] *= self.x_decay
-
-        # Step 1: INTEGRATE-AND-RESET at visited site
+        # Integrate-and-reset evidence update
         if reward:
             self.x[site] = self.g_reward * self.x[site] + self.c_reward
-            # Update transition matrix (belief-weighted)
-            self.T_alpha[:, site] += self._pi_previous
         else:
             self.x[site] = self.g_fail * self.x[site] + self.c_fail
 
-        # Update belief
-        self._update_belief()
+        # Apply lower bound
+        self.x = np.maximum(0, self.x)
 
-    def act(self) -> int:
-        """Choose which site to visit via temperature-controlled sampling.
-
-        Returns
-        -------
-        int
-            The site index to visit.
-        """
-        if self.beta == 0:
-            self.current_site = int(np.argmax(self.belief))
-            return self.current_site
-
-        # Compute temperature-controlled probabilities in log space for numerical stability
-        with np.errstate(divide="ignore"):
-            log_belief = np.where(self.belief > 0, np.log(self.belief), -np.inf)
-
-        # Scale by temperature and normalize (subtract max for numerical stability)
-        log_p = log_belief / self.beta
-        max_log_p = np.max(log_p[self.belief > 0])
-        log_p = log_p - max_log_p
-
-        # Convert back to probability space and normalize
-        p = np.where(self.belief > 0, np.exp(log_p), 0.0)
-        p = p / p.sum()
-
-        self.current_site = self._rng.choice(self.n_sites, p=p)
-        return self.current_site
+        # Compute new belief
+        self._compute_belief()
 
     def sample_T(self) -> np.ndarray:
         """Sample transition matrix from Dirichlet posterior.
