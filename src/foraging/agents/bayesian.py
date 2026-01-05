@@ -34,6 +34,10 @@ class BayesianForagingAgent(BaseForagingAgent):
         Dirichlet prior concentration (sparseness).
     T_alpha_0 : float
         Transition matrix prior concentration.
+    x_decay : float
+        Decay factor for evidence at non-visited sites (0-1). 1.0 = no decay,
+        0.95 = moderate decay. Represents growing uncertainty about sites
+        not recently visited.
     beta : float
         Decision temperature (0=greedy, 1=sample, >1=explore).
     seed : int or None
@@ -50,10 +54,21 @@ class BayesianForagingAgent(BaseForagingAgent):
         tau: float = 1.0,
         alpha_0: float = 0.1,
         T_alpha_0: float = 1.0,
+        x_decay: float = 1.0,
         beta: float = 1.0,
         seed: int | None = None,
     ) -> None:
         super().__init__(n_sites=n_sites, seed=seed)
+
+        # Parameter validation (AC10-AC13)
+        if tau <= 0:
+            raise ValueError(f"tau must be > 0, got {tau}")
+        if alpha_0 <= 0:
+            raise ValueError(f"alpha_0 must be > 0, got {alpha_0}")
+        if T_alpha_0 <= 0:
+            raise ValueError(f"T_alpha_0 must be > 0, got {T_alpha_0}")
+        if not 0 <= x_decay <= 1:
+            raise ValueError(f"x_decay must be in [0, 1], got {x_decay}")
 
         # INTEGRATE-AND-RESET parameters
         self.g_reward = g_reward
@@ -65,6 +80,7 @@ class BayesianForagingAgent(BaseForagingAgent):
         self.tau = tau
         self.alpha_0 = alpha_0
         self.T_alpha_0 = T_alpha_0
+        self.x_decay = x_decay  # Evidence decay for non-visited sites
 
         # Decision parameter
         self.beta = beta
@@ -114,6 +130,12 @@ class BayesianForagingAgent(BaseForagingAgent):
         # Store previous belief for transition learning
         self._pi_previous = self.belief.copy()
 
+        # Decay evidence for NON-VISITED sites (uncertainty grows over time)
+        if self.x_decay < 1.0:
+            for i in range(self.n_sites):
+                if i != site:
+                    self.x[i] *= self.x_decay  # Decay toward 0 (uncertain)
+
         # Step 1: INTEGRATE-AND-RESET at visited site
         if reward:
             self.x[site] = self.g_reward * self.x[site] + self.c_reward
@@ -133,9 +155,17 @@ class BayesianForagingAgent(BaseForagingAgent):
         int
             The site index to visit.
         """
-        # Temperature-controlled sampling
-        p = self.belief ** (1 / self.beta)
+        if self.beta == 0:
+            self.current_site = int(np.argmax(self.belief))
+            return self.current_site
+
+        with np.errstate(divide="ignore"):
+            log_belief = np.where(self.belief > 0, np.log(self.belief), -np.inf)
+        log_p = log_belief / self.beta
+        log_p = log_p - np.max(log_p[self.belief > 0])
+        p = np.where(self.belief > 0, np.exp(log_p), 0.0)
         p = p / p.sum()
+
         self.current_site = self._rng.choice(self.n_sites, p=p)
         return self.current_site
 

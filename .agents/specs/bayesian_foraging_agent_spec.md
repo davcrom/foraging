@@ -1,4 +1,4 @@
-# BayesianForagingAgent Specification v1.0
+# BayesianForagingAgent Specification v1.1
 
 ## Overview
 
@@ -61,6 +61,7 @@ expected_T[i, :] = T_α[i, :] / T_α[i, :].sum()
 | `alpha_0` | float | 0.1 | Dirichlet prior (sparseness) |
 | `T_alpha_0` | float | 1.0 | Transition prior |
 | `beta` | float | 1.0 | Decision temperature (0=greedy, 1=sample) |
+| `x_decay` | float | 1.0 | Evidence decay at non-visited sites [0, 1] |
 | `seed` | int/None | None | Random seed |
 
 ## Interface
@@ -84,15 +85,36 @@ class BayesianForagingAgent(BaseForagingAgent):
 
 ## Acceptance Criteria
 
+### Core Algorithm
 - [ ] AC1: x updates via INTEGRATE-AND-RESET
-- [ ] AC2: pseudo_counts = exp(-x/τ), always positive
+- [ ] AC2: pseudo_counts = exp(-x/τ), always positive for all real x
 - [ ] AC3: α = α₀ + pseudo_counts, π = α/Σα sums to 1
 - [ ] AC4: belief = E[T].T @ π_posterior
 - [ ] AC5: act() samples from belief^(1/β) normalized
-- [ ] AC6: T_α[:, j] += π_previous on reward
+- [ ] AC6: T_α[:, j] += π_previous on reward only (failures do not update T_α)
 - [ ] AC7: expected_T rows sum to 1
 - [ ] AC8: Integrates with RestlessBanditEnv
 - [ ] AC9: State serialization round-trips
+
+### Parameter Validation
+- [ ] AC10: tau > 0 required; ValueError if tau <= 0
+- [ ] AC11: alpha_0 > 0 required; ValueError if alpha_0 <= 0
+- [ ] AC12: T_alpha_0 > 0 required; ValueError if T_alpha_0 <= 0
+- [ ] AC13: x_decay ∈ [0, 1] required; ValueError otherwise
+
+### Temperature Edge Cases
+- [ ] AC14: beta=0 produces greedy selection (argmax of belief)
+- [ ] AC15: Small beta values produce valid probabilities (no NaN/inf)
+- [ ] AC16: Beliefs with zeros handled gracefully in act()
+
+### Evidence Decay
+- [ ] AC17: x_decay < 1 causes evidence decay at non-visited sites each step
+- [ ] AC18: x_decay=1 means no decay (default behavior)
+
+### Order of Operations
+- [ ] AC19: _pi_previous holds belief from before current observation
+- [ ] AC20: Initial belief is uniform when x initialized to zeros
+- [ ] AC21: reset() restores uniform belief
 
 ## Files
 
