@@ -1,16 +1,16 @@
 # Agent Team Status
 
 **Last Updated**: 2026-01-05
-**Current Phase**: Specification (BayesianForagingAgent)
-**Waiting On**: User approval of spec v0.7
+**Current Phase**: Implementation Complete (BayesianForagingAgent v1.1)
+**Waiting On**: None
 
 ## Agent Status
 
 | Agent | Status | Current/Last Task |
 |-------|--------|-------------------|
-| Researcher | Draft v0.8 complete | Added belief-weighted transition update |
-| QC Engineer | Idle | Previously: 72/72 tests passing for RestlessBanditEnv |
-| Lead Developer | Idle | Previously: Implemented RestlessBanditEnv |
+| Researcher | Complete | Reviewed Bayesian agent, added AC10-AC21 |
+| QC Engineer | Complete | Added 37 new tests (72 total passing) |
+| Lead Developer | Complete | Implemented parameter validation and edge cases |
 
 ## Completed
 
@@ -18,7 +18,10 @@
 - RestlessBanditEnv specification and implementation
 - BaseForagingEnv base class
 - simulate_session() utility
-- 72 unit tests passing
+- BayesianForagingAgent specification v1.1 and implementation
+- Parameter validation (tau, alpha_0, T_alpha_0, x_decay)
+- Temperature edge cases (beta=0 greedy, numerical stability)
+- 72 unit tests passing for BayesianForagingAgent
 
 ## Deliverables
 
@@ -29,5 +32,7 @@
 - `tests/unit/environments/test_restless_bandit.py`
 - `tests/unit/utils/test_simulation.py`
 
-**BayesianForagingAgent** (pending approval):
-- `.agents/specs/bayesian_foraging_agent_spec.md`
+**BayesianForagingAgent** (complete):
+- `.agents/specs/bayesian_foraging_agent_spec.md` (v1.1)
+- `src/foraging/agents/bayesian.py`
+- `tests/unit/agents/test_bayesian_agent.py`
