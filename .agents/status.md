@@ -2,13 +2,13 @@
 
 **Last Updated**: 2026-01-05
 **Current Phase**: Specification (BayesianForagingAgent)
-**Waiting On**: User approval of consolidated agent specification
+**Waiting On**: User approval of spec v0.7
 
 ## Agent Status
 
 | Agent | Status | Current/Last Task |
 |-------|--------|-------------------|
-| Researcher | Draft v0.6 complete | Consolidated spec with resolved design decisions |
+| Researcher | Draft v0.7 complete | Final spec: exp(-x/τ) transform, argmax decision, 4-step algorithm |
 | QC Engineer | Idle | Previously: 72/72 tests passing for RestlessBanditEnv |
 | Lead Developer | Idle | Previously: Implemented RestlessBanditEnv |
 
