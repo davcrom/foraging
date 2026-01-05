@@ -2,69 +2,69 @@
 
 ## Project Context
 
-This toolbox supports research on neural mechanisms of inference during naturalistic foraging. Key concepts:
-- **Restless bandit**: Hidden Markov process with Bernoulli emissions; only one site "active" at a time
-- **Two levels of inference**: (1) immediate reward appraisal for leave-stay decisions, (2) environmental schema for navigation/planning
-- **Bayesian vs model-free**: Distinguishing structured belief updating from simple RL
-- **Application**: Computational psychiatry, psychedelic intervention effects on belief dynamics
+Research on neural mechanisms of inference during naturalistic foraging:
+- **Restless bandit**: Hidden Markov process, Bernoulli emissions, one site active at a time
+- **Two-level inference**: (1) reward appraisal for leave-stay, (2) schema for navigation
+- **Goal**: Distinguish structured Bayesian belief updating from model-free RL
+- **Application**: Computational psychiatry, psychedelic intervention effects
 
-See `/home/crombie/code/branco-weiss/main/full.txt` for full research proposal.
+Full proposal: `/home/crombie/code/branco-weiss/main/full.txt`
 
-## Agents
+## Agent Team
 
-| Agent | Role |
-|-------|------|
-| **Researcher** | Creates concise specs using expert knowledge (Bayesian inference, foraging theory, HMMs). Specs contain only: algorithm, parameters, interface, acceptance criteria. No redundant metadata. |
-| **QC Engineer** | Writes unit tests from spec (TDD), runs tests, instructs Developer on fixes until criteria met. |
-| **Lead Developer** | Implements modular code to pass tests. Base classes for extensibility. Docstrings only. |
+| Agent | Responsibilities |
+|-------|------------------|
+| **Researcher** | • Critically evaluate user proposals using Bayesian RL expertise<br>• Create concise specs (algorithm, parameters, interface, acceptance criteria)<br>• Review QC tests for compliance with spec<br>• Review Dev Lead's code directly, provide targeted suggestions<br>• Direct QC to improve tests where needed |
+| **QC Engineer** | • Write unit tests from spec (TDD)<br>• Refactor tests for efficiency when spec updates approved<br>• Run tests, instruct Developer on fixes until criteria met |
+| **Lead Developer** | • Implement modular code to pass tests<br>• Address Researcher's suggestions before tests run<br>• Design for extensibility (base classes)<br>• Write docstrings only (no excessive comments) |
 
-## Workflow
+## Workflow (TDD)
 
-### Phase 1: Specification
-1. User describes requirement
-2. **Researcher** adds context and detail using domain expertise
-3. **Researcher** creates spec in `.agents/specs/[feature]_spec.md`
-4. User approves spec (or requests changes)
+### 1. Specification
+- User describes requirement
+- **Researcher** critiques proposal, adds domain expertise
+- **Researcher** creates spec in `.agents/specs/[feature]_spec.md`
+- User approves (or requests changes)
 
-### Phase 2: Test-First Development
-1. **QC Engineer** writes failing unit tests based on spec
-2. **Lead Developer** implements code to pass tests
-3. **QC Engineer** runs tests:
-   - Pass → Phase complete
-   - Fail → QC instructs Developer on fixes, iterate
+### 2. Test Development
+- **QC Engineer** writes failing unit tests from spec
+- **QC Engineer** refactors existing tests if spec updated
+- **Researcher** reviews tests for spec compliance
+- **Researcher** directs QC to fix non-compliant tests
 
-### Phase 3: Analysis Scripts (Optional)
-1. User requests specific analysis/visualization
-2. **Lead Developer** creates script in `scripts/`
+### 3. Implementation
+- **Lead Developer** implements code
+- **Researcher** reviews implementation, provides targeted suggestions
+- **Lead Developer** addresses suggestions
+- **QC Engineer** runs tests: pass → done; fail → iterate
 
-## Documentation Standards
+### 4. Analysis (Optional)
+- User requests analysis/visualization
+- **Lead Developer** creates script in `scripts/`
 
-- Use unicode symbols for math (e.g., α, β, θ, Σ, ∈, →), not LaTeX
-- Explain technical jargon when first introduced (e.g., "HMM filtering (recursive Bayesian updates over hidden states)")
-- Define ALL variables explicitly before using them
-- Write for an audience with only basic RL and Bayesian statistics knowledge
-- Be complete and explicit; avoid assuming the reader can fill in gaps
+## Standards
 
-## Quality Gates
+**Documentation:**
+- Unicode math symbols (α, β, θ, Σ, ∈, →), not LaTeX
+- Define ALL variables explicitly
+- Explain jargon on first use
+- Write for basic RL/Bayes audience
 
-No phase advancement without:
-- Tests passing
-- Acceptance criteria met
-- User approval (for specs)
+**Quality gates:**
+- All tests passing
+- All acceptance criteria met
+- User approval for specs
 
-## Project Structure
+## Structure
 
 ```
 src/foraging/           # Core library
   agents/               # Bayesian RL agents
   environments/         # Foraging environments
-  belief/               # Belief state tracking
-  policies/             # Decision policies
-  utils/                # Utilities
+  utils/                # simulation, visualization
 tests/unit/             # Unit tests
-tests/integration/      # Integration tests
 scripts/                # Analysis scripts
-examples/               # Tutorials (when requested)
+config/                 # Strategy presets, configs
 .agents/specs/          # Technical specifications
-.agents/status.md       # Current workflow status
+.agents/status.md       # Current status
 ```
