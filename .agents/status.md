@@ -1,14 +1,14 @@
 # Agent Team Status
 
-**Last Updated**: 2026-01-04
+**Last Updated**: 2026-01-05
 **Current Phase**: Specification (BayesianForagingAgent)
-**Waiting On**: User approval of agent specification + resolution of INTEGRATE-AND-RESET discussion points
+**Waiting On**: User approval of consolidated agent specification
 
 ## Agent Status
 
 | Agent | Status | Current/Last Task |
 |-------|--------|-------------------|
-| Researcher | Draft v0.4 complete | Added INTEGRATE-AND-RESET framework to spec |
+| Researcher | Draft v0.6 complete | Consolidated spec with resolved design decisions |
 | QC Engineer | Idle | Previously: 72/72 tests passing for RestlessBanditEnv |
 | Lead Developer | Idle | Previously: Implemented RestlessBanditEnv |
 
