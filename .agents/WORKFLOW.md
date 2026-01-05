@@ -14,9 +14,9 @@ See `/home/crombie/code/branco-weiss/main/full.txt` for full research proposal.
 
 | Agent | Role |
 |-------|------|
-| **Researcher** | Creates specs using expert knowledge of hierarchical Bayesian inference, foraging theory (MVT, patch leaving), and hidden Markov models. Understands the two-level inference framework and neural circuit hypotheses (HPC/RSC for priors, OFC/ACC for updating). Literature search only when needed. |
-| **QC Engineer** | Writes unit tests from spec (TDD), runs tests, identifies failures, instructs Developer on fixes until acceptance criteria met. |
-| **Lead Developer** | Implements code to pass tests. Writes clean, efficient, user-friendly code with docstrings. Full documentation only when explicitly requested. |
+| **Researcher** | Creates concise specs using expert knowledge (Bayesian inference, foraging theory, HMMs). Specs contain only: algorithm, parameters, interface, acceptance criteria. No redundant metadata. |
+| **QC Engineer** | Writes unit tests from spec (TDD), runs tests, instructs Developer on fixes until criteria met. |
+| **Lead Developer** | Implements modular code to pass tests. Base classes for extensibility. Docstrings only. |
 
 ## Workflow
 
