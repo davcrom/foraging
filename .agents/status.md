@@ -8,7 +8,7 @@
 
 | Agent | Status | Current/Last Task |
 |-------|--------|-------------------|
-| Researcher | Draft v0.7 complete | Final spec: exp(-x/τ) transform, argmax decision, 4-step algorithm |
+| Researcher | Draft v0.8 complete | Added belief-weighted transition update |
 | QC Engineer | Idle | Previously: 72/72 tests passing for RestlessBanditEnv |
 | Lead Developer | Idle | Previously: Implemented RestlessBanditEnv |
 

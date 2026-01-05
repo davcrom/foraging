@@ -1,6 +1,6 @@
 # Technical Specification: Bayesian Foraging Agent
 
-**Version**: 0.7
+**Version**: 0.8
 **Author**: Researcher
 **Date**: 2026-01-05
 **Status**: Awaiting User Approval
@@ -141,36 +141,23 @@ def act(self) -> int:
 
 The agent learns the transition matrix T via Dirichlet-Multinomial conjugate updates.
 
-**State**: Dirichlet parameters T_α[i, j] for each row
+**State**: Dirichlet parameters T_α (shape: n_sites × n_sites)
 
-**Prior**: Each row Tᵢ ~ Dirichlet(T_α₀)
+**Initialization**:
+```python
+T_α = T_α₀ * np.ones((n_sites, n_sites))
+```
+
+**Update** (on reward at site j, belief-weighted):
+```python
+T_α[:, j] += π_previous  # Add belief vector to column j
+```
+
+This is the standard conjugate update α' = α + counts, with fractional counts (π_previous[i] instead of 1). Dirichlet accepts any positive parameters.
 
 **Expected transition matrix**:
-```
-E[Tᵢⱼ] = T_α[i, j] / Σₖ T_α[i, k]
-```
-
-**Update options** (to be determined by experimentation):
-
-**Option A: MAP collapse**
 ```python
-prev_active = argmax(π_previous)
-if reward:
-    T_α[prev_active, current_site] += 1
-```
-
-**Option B: Belief-weighted**
-```python
-if reward:
-    for i in range(n_sites):
-        T_α[i, current_site] += π_previous[i]
-```
-
-**Option C: Predict-then-update**
-```python
-π_predicted = E[T].T @ π_previous
-if reward:
-    T_α[:, current_site] += π_previous
+expected_T[i, :] = T_α[i, :] / T_α[i, :].sum()
 ```
 
 ---
@@ -202,8 +189,6 @@ class BayesianForagingAgent:
         Dirichlet prior concentration for site activity.
     T_alpha_0 : float, default=1.0
         Dirichlet prior concentration for transition matrix.
-    transition_update : str, default="map"
-        How to update transitions: "map", "belief_weighted", or "predict".
     seed : int or None, default=None
         Random seed for reproducibility.
     """
@@ -221,7 +206,6 @@ class BayesianForagingAgent:
 | `tau` | `float` | 1.0 | Temperature for exp(-x/τ) transform |
 | `alpha_0` | `float` | 0.1 | Dirichlet prior (sparseness) |
 | `T_alpha_0` | `float` | 1.0 | Transition prior concentration |
-| `transition_update` | `str` | "map" | "map", "belief_weighted", or "predict" |
 | `seed` | `int` or `None` | None | Random seed |
 
 ### Properties
@@ -299,9 +283,10 @@ Expected T converges toward true T with experience.
 - [ ] AC1.6: act() returns argmax(belief)
 
 ### Level 2: Transition Learning
-- [ ] AC2.1: T_α updates correctly for each transition_update mode
-- [ ] AC2.2: expected_T rows sum to 1.0
-- [ ] AC2.3: sample_T returns valid stochastic matrix
+- [ ] AC2.1: T_α initialized to T_α₀ * ones
+- [ ] AC2.2: On reward at j, T_α[:, j] += π_previous
+- [ ] AC2.3: expected_T rows sum to 1.0
+- [ ] AC2.4: sample_T returns valid stochastic matrix
 
 ### Integration
 - [ ] AC3.1: Agent integrates with RestlessBanditEnv
@@ -357,5 +342,5 @@ tests/integration/
 ---
 
 **AGENT**: Researcher
-**STATUS**: Draft v0.7 - Awaiting User Approval
+**STATUS**: Draft v0.8 - Awaiting User Approval
 **NEXT**: User approval → QC Engineer writes tests → Lead Developer implements
