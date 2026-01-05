@@ -1,6 +1,6 @@
 # Technical Specification: Bayesian Foraging Agent
 
-**Version**: 0.8
+**Version**: 0.9
 **Author**: Researcher
 **Date**: 2026-01-05
 **Status**: Awaiting User Approval
@@ -102,15 +102,25 @@ This incorporates both:
 - Local evidence (failures reduce belief in current site)
 - Transition dynamics (high T[current→other] shifts belief away)
 
-#### Decision
+#### Decision (Temperature-Controlled Sampling)
 
-The agent visits the site with highest predicted activity:
+The agent samples from a temperature-scaled belief distribution:
 
+```python
+p = π ** (1 / β)
+p = p / p.sum()
+next_site ~ Categorical(p)
 ```
-next_site = argmax(π)
-```
 
-No threshold needed. The agent leaves when another site becomes more likely active than the current one.
+Where β (beta) is the decision temperature:
+- β → 0: Greedy (approaches argmax)
+- β = 1: Sample directly from belief
+- β > 1: More exploration (approaches uniform)
+
+This naturally handles:
+- Initial uniform belief → random site choice
+- Exploration proportional to uncertainty
+- Exploitation when belief is concentrated
 
 ### Complete Level 1 Algorithm
 
@@ -133,8 +143,10 @@ def observe(self, site: int, reward: int):
     self.belief = self.expected_T.T @ pi_posterior
 
 def act(self) -> int:
-    # Visit site with highest belief
-    return np.argmax(self.belief)
+    # Temperature-controlled sampling
+    p = self.belief ** (1 / self.beta)
+    p = p / p.sum()
+    return self._rng.choice(self.n_sites, p=p)
 ```
 
 ### Level 2: Transition Structure Belief
@@ -189,6 +201,8 @@ class BayesianForagingAgent:
         Dirichlet prior concentration for site activity.
     T_alpha_0 : float, default=1.0
         Dirichlet prior concentration for transition matrix.
+    beta : float, default=1.0
+        Decision temperature (0=greedy, 1=sample, >1=explore).
     seed : int or None, default=None
         Random seed for reproducibility.
     """
@@ -206,6 +220,7 @@ class BayesianForagingAgent:
 | `tau` | `float` | 1.0 | Temperature for exp(-x/τ) transform |
 | `alpha_0` | `float` | 0.1 | Dirichlet prior (sparseness) |
 | `T_alpha_0` | `float` | 1.0 | Transition prior concentration |
+| `beta` | `float` | 1.0 | Decision temperature (0=greedy, 1=sample, >1=explore) |
 | `seed` | `int` or `None` | None | Random seed |
 
 ### Properties
@@ -227,7 +242,7 @@ Reset to initial state: x=0, uniform belief, prior T_α.
 Update evidence and beliefs after observing outcome.
 
 #### `act() → int`
-Return argmax(belief) - the site to visit next.
+Sample from temperature-scaled belief distribution.
 
 ### Auxiliary Methods
 
@@ -280,7 +295,7 @@ Expected T converges toward true T with experience.
 - [ ] AC1.3: α = α₀ + pseudo_counts (Dirichlet-Multinomial)
 - [ ] AC1.4: π_posterior = α / Σα, sums to 1.0
 - [ ] AC1.5: belief = E[T].T @ π_posterior
-- [ ] AC1.6: act() returns argmax(belief)
+- [ ] AC1.6: act() samples from belief^(1/β) / sum (temperature-scaled)
 
 ### Level 2: Transition Learning
 - [ ] AC2.1: T_α initialized to T_α₀ * ones
@@ -342,5 +357,5 @@ tests/integration/
 ---
 
 **AGENT**: Researcher
-**STATUS**: Draft v0.8 - Awaiting User Approval
+**STATUS**: Draft v0.9 - Awaiting User Approval
 **NEXT**: User approval → QC Engineer writes tests → Lead Developer implements
