@@ -132,9 +132,9 @@ class BayesianForagingAgent(BaseForagingAgent):
 
         # Decay evidence for NON-VISITED sites (uncertainty grows over time)
         if self.x_decay < 1.0:
-            for i in range(self.n_sites):
-                if i != site:
-                    self.x[i] *= self.x_decay  # Decay toward 0 (uncertain)
+            decay_mask = np.ones(self.n_sites, dtype=bool)
+            decay_mask[site] = False
+            self.x[decay_mask] *= self.x_decay
 
         # Step 1: INTEGRATE-AND-RESET at visited site
         if reward:
@@ -159,10 +159,16 @@ class BayesianForagingAgent(BaseForagingAgent):
             self.current_site = int(np.argmax(self.belief))
             return self.current_site
 
+        # Compute temperature-controlled probabilities in log space for numerical stability
         with np.errstate(divide="ignore"):
             log_belief = np.where(self.belief > 0, np.log(self.belief), -np.inf)
+
+        # Scale by temperature and normalize (subtract max for numerical stability)
         log_p = log_belief / self.beta
-        log_p = log_p - np.max(log_p[self.belief > 0])
+        max_log_p = np.max(log_p[self.belief > 0])
+        log_p = log_p - max_log_p
+
+        # Convert back to probability space and normalize
         p = np.where(self.belief > 0, np.exp(log_p), 0.0)
         p = p / p.sum()
 
