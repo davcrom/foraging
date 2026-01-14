@@ -472,12 +472,15 @@ def plot_agent_diagnostics(
     example_run_idx: int = 0,
     figsize: tuple[float, float] | None = None,
     **kwargs,
-) -> tuple[Figure, list[Axes]]:
+) -> dict[str, tuple[Figure, Axes]]:
     """Generate comprehensive diagnostic plots for agent-environment interaction.
 
     Runs agent in environment multiple times and creates detailed diagnostic plots
     showing agent specifications, environment parameters, example sessions, internal
     learning dynamics (beliefs, evidence, transition learning), and summary statistics.
+
+    Each plot is returned as a separate figure that can be saved or displayed
+    independently.
 
     Parameters
     ----------
@@ -492,16 +495,18 @@ def plot_agent_diagnostics(
     example_run_idx : int, default=0
         Which run to use for detailed internal dynamics plots.
     figsize : tuple or None
-        Figure size (width, height). If None, auto-sized.
+        Figure size (width, height) for individual plots. If None, auto-sized.
     **kwargs
         Additional keyword arguments passed to plot functions.
 
     Returns
     -------
-    fig : Figure
-        Matplotlib figure with subplots.
-    axes : list of Axes
-        List of subplot axes.
+    figures : dict[str, tuple[Figure, Axes]]
+        Dictionary mapping plot names to (figure, axes) tuples.
+        Keys include: "specifications", "session_1", "session_2", "session_3",
+        "belief_evolution", "evidence_evolution", "transition_learning",
+        "visit_duration", "dwell_time", "failure_reward_ratio",
+        "reward_rate", "cumulative_reward", "site_frequency".
 
     Examples
     --------
@@ -510,7 +515,10 @@ def plot_agent_diagnostics(
     >>> from foraging.utils import plot_agent_diagnostics
     >>> env = RestlessBanditEnv(n_sites=3, seed=42)
     >>> agent = BayesianForagingAgent(n_sites=3, seed=43)
-    >>> fig, axes = plot_agent_diagnostics(env, agent, n_runs=10, n_attempts=500)
+    >>> figures = plot_agent_diagnostics(env, agent, n_runs=10, n_attempts=500)
+    >>> # Save individual figures
+    >>> for name, (fig, ax) in figures.items():
+    ...     fig.savefig(f"diagnostic_{name}.png")
     >>> plt.show()
     """
     import pandas as pd
@@ -647,26 +655,18 @@ def plot_agent_diagnostics(
         if visit_rewards > 0:
             failure_reward_ratios.append(visit_failures / visit_rewards)
 
-    # Create figure with comprehensive layout
-    if figsize is None:
-        figsize = (20, 24)
+    # Dictionary to hold all figures
+    figures: dict[str, tuple[Figure, Axes]] = {}
 
-    fig = plt.figure(figsize=figsize, dpi=cfg.FIGURE_DPI)
+    # Default figure size for individual plots
+    default_figsize = figsize or (10, 6)
+    small_figsize = figsize or (8, 5)
 
-    # Complex grid:
-    # Row 0: Specs (agent params + env params)
-    # Rows 1-3: Stacked example sessions
-    # Row 4-5: Learning dynamics (beliefs, evidence, T matrix)
-    # Row 6-7: Summary statistics
-    gs = fig.add_gridspec(8, 4, hspace=0.4, wspace=0.35,
-                          height_ratios=[0.8, 1, 1, 1, 1.2, 1.2, 1, 1])
-
-    axes = []
-
-    # ========== ROW 0: SPECIFICATIONS ==========
+    # ========== SPECIFICATIONS FIGURE ==========
+    fig_specs, axes_specs = plt.subplots(1, 3, figsize=(15, 4), dpi=cfg.FIGURE_DPI)
 
     # Agent specification
-    ax_agent_spec = fig.add_subplot(gs[0, :2])
+    ax_agent_spec = axes_specs[0]
     ax_agent_spec.axis("off")
 
     agent_spec_text = f"AGENT: {type(agent).__name__}\n"
@@ -677,14 +677,14 @@ def plot_agent_diagnostics(
         agent_spec_text += f"g_fail={agent.g_fail:.2f}, c_fail={agent.c_fail:.2f}\n"
 
     if hasattr(agent, 'alpha_0'):
-        agent_spec_text += f"Priors:  α₀={agent.alpha_0:.3f}"
+        agent_spec_text += f"Priors:  alpha_0={agent.alpha_0:.3f}"
         if hasattr(agent, 'T_alpha_0'):
-            agent_spec_text += f", T_α₀={agent.T_alpha_0:.3f}\n"
+            agent_spec_text += f", T_alpha_0={agent.T_alpha_0:.3f}\n"
         else:
             agent_spec_text += "\n"
 
     if hasattr(agent, 'beta'):
-        agent_spec_text += f"Decision:  β={agent.beta:.2f} (softmax temperature)"
+        agent_spec_text += f"Decision:  beta={agent.beta:.2f} (softmax temperature)"
 
     if hasattr(agent, 'thompson_sampling_belief'):
         agent_spec_text += f"\n  Thompson sampling: belief={agent.thompson_sampling_belief}, "
@@ -701,10 +701,9 @@ def plot_agent_diagnostics(
     ax_agent_spec.text(0.05, 0.85, agent_spec_text, transform=ax_agent_spec.transAxes,
                        fontsize=9, verticalalignment="top", family="monospace",
                        bbox=dict(boxstyle="round", facecolor="#E8F4F8", alpha=0.8, pad=0.8))
-    axes.append(ax_agent_spec)
 
     # Environment specification
-    ax_env_spec = fig.add_subplot(gs[0, 2])
+    ax_env_spec = axes_specs[1]
     ax_env_spec.axis("off")
 
     env_spec_text = f"ENVIRONMENT\n"
@@ -717,52 +716,58 @@ def plot_agent_diagnostics(
     ax_env_spec.text(0.05, 0.85, env_spec_text, transform=ax_env_spec.transAxes,
                      fontsize=9, verticalalignment="top", family="monospace",
                      bbox=dict(boxstyle="round", facecolor="#FFF4E6", alpha=0.8, pad=0.8))
-    axes.append(ax_env_spec)
 
     # Transition matrix heatmap
-    ax_T = fig.add_subplot(gs[0, 3])
+    ax_T = axes_specs[2]
     im = ax_T.imshow(env.transition_matrix, cmap="YlOrRd", aspect="auto", vmin=0, vmax=1)
     ax_T.set_title("Environment\nTransition Matrix", fontsize=10, fontweight="bold")
     ax_T.set_xlabel("To Site", fontsize=8)
     ax_T.set_ylabel("From Site", fontsize=8)
     ax_T.set_xticks(range(env.n_sites))
     ax_T.set_yticks(range(env.n_sites))
-    plt.colorbar(im, ax=ax_T, fraction=0.046, pad=0.04)
-    axes.append(ax_T)
+    fig_specs.colorbar(im, ax=ax_T, fraction=0.046, pad=0.04)
 
-    # ========== ROWS 1-3: STACKED EXAMPLE SESSIONS ==========
+    fig_specs.suptitle(
+        f"Agent and Environment Specifications",
+        fontsize=14,
+        fontweight="bold",
+    )
+    fig_specs.tight_layout()
+    figures["specifications"] = (fig_specs, axes_specs)
+
+    # ========== EXAMPLE SESSION FIGURES ==========
     print(f"Plotting example run {example_run_idx}...")
 
     for i in range(3):
-        ax = fig.add_subplot(gs[1+i, :])
+        fig_session, ax_session = plt.subplots(figsize=(14, 4), dpi=cfg.FIGURE_DPI)
         plot_bandit_session(
             env,
             history=example_history,
-            ax=ax,
+            ax=ax_session,
             title=f"Example Session (Run {example_run_idx}) - Attempts {i*167}:{min((i+1)*167, n_attempts)}" if i < 2 else f"Example Session (Run {example_run_idx}) - Attempts {i*167}:{n_attempts}",
-            show_legend=(i == 2),
+            show_legend=True,
             **kwargs,
         )
         # Limit x-axis to show portion
-        ax.set_xlim(i * 167 - 5, min((i+1) * 167 + 5, n_attempts))
-        axes.append(ax)
+        ax_session.set_xlim(i * 167 - 5, min((i+1) * 167 + 5, n_attempts))
+        fig_session.tight_layout()
+        figures[f"session_{i+1}"] = (fig_session, ax_session)
 
-    # ========== ROWS 4-5: LEARNING DYNAMICS ==========
-
-    # Belief evolution
-    ax_belief = fig.add_subplot(gs[4, :2])
+    # ========== BELIEF EVOLUTION FIGURE ==========
+    fig_belief, ax_belief = plt.subplots(figsize=default_figsize, dpi=cfg.FIGURE_DPI)
     if len(example_beliefs) > 0:
         for site in range(env.n_sites):
             ax_belief.plot(example_beliefs[:, site], label=f"Site {site}", linewidth=1.5)
         ax_belief.set_xlabel("Attempt", fontsize=cfg.FONT_SIZE_LABEL)
-        ax_belief.set_ylabel("Belief π(site)", fontsize=cfg.FONT_SIZE_LABEL)
+        ax_belief.set_ylabel("Belief pi(site)", fontsize=cfg.FONT_SIZE_LABEL)
         ax_belief.set_title("Belief Evolution (Example Run)", fontsize=cfg.FONT_SIZE_TITLE, fontweight="bold")
         ax_belief.legend(fontsize=8, ncol=env.n_sites)
         ax_belief.grid(True, alpha=0.3)
-    axes.append(ax_belief)
+    fig_belief.tight_layout()
+    figures["belief_evolution"] = (fig_belief, ax_belief)
 
-    # Evidence evolution
-    ax_evidence = fig.add_subplot(gs[4, 2:])
+    # ========== EVIDENCE EVOLUTION FIGURE ==========
+    fig_evidence, ax_evidence = plt.subplots(figsize=default_figsize, dpi=cfg.FIGURE_DPI)
     if len(example_evidence) > 0:
         for site in range(env.n_sites):
             ax_evidence.plot(example_evidence[:, site], label=f"Site {site}", linewidth=1.5, alpha=0.8)
@@ -771,11 +776,14 @@ def plot_agent_diagnostics(
         ax_evidence.set_title("Evidence Accumulation (Example Run)", fontsize=cfg.FONT_SIZE_TITLE, fontweight="bold")
         ax_evidence.legend(fontsize=8, ncol=env.n_sites)
         ax_evidence.grid(True, alpha=0.3)
-    axes.append(ax_evidence)
+    fig_evidence.tight_layout()
+    figures["evidence_evolution"] = (fig_evidence, ax_evidence)
 
-    # Learned transition matrix (initial vs final)
+    # ========== TRANSITION LEARNING FIGURE ==========
     if len(example_T_alpha) > 0:
-        ax_T_init = fig.add_subplot(gs[5, 0])
+        fig_trans, axes_trans = plt.subplots(1, 4, figsize=(16, 4), dpi=cfg.FIGURE_DPI)
+
+        ax_T_init = axes_trans[0]
         T_init = example_T_alpha[0] / example_T_alpha[0].sum(axis=1, keepdims=True)
         im = ax_T_init.imshow(T_init, cmap="Blues", aspect="auto", vmin=0, vmax=1)
         ax_T_init.set_title("Initial T (normalized)", fontsize=10, fontweight="bold")
@@ -783,10 +791,9 @@ def plot_agent_diagnostics(
         ax_T_init.set_ylabel("From", fontsize=8)
         ax_T_init.set_xticks(range(env.n_sites))
         ax_T_init.set_yticks(range(env.n_sites))
-        plt.colorbar(im, ax=ax_T_init, fraction=0.046, pad=0.04)
-        axes.append(ax_T_init)
+        fig_trans.colorbar(im, ax=ax_T_init, fraction=0.046, pad=0.04)
 
-        ax_T_final = fig.add_subplot(gs[5, 1])
+        ax_T_final = axes_trans[1]
         T_final = example_T_alpha[-1] / example_T_alpha[-1].sum(axis=1, keepdims=True)
         im = ax_T_final.imshow(T_final, cmap="Blues", aspect="auto", vmin=0, vmax=1)
         ax_T_final.set_title("Final T (normalized)", fontsize=10, fontweight="bold")
@@ -794,11 +801,9 @@ def plot_agent_diagnostics(
         ax_T_final.set_ylabel("From", fontsize=8)
         ax_T_final.set_xticks(range(env.n_sites))
         ax_T_final.set_yticks(range(env.n_sites))
-        plt.colorbar(im, ax=ax_T_final, fraction=0.046, pad=0.04)
-        axes.append(ax_T_final)
+        fig_trans.colorbar(im, ax=ax_T_final, fraction=0.046, pad=0.04)
 
-        # Difference
-        ax_T_diff = fig.add_subplot(gs[5, 2])
+        ax_T_diff = axes_trans[2]
         T_diff = T_final - T_init
         im = ax_T_diff.imshow(T_diff, cmap="RdBu_r", aspect="auto", vmin=-0.5, vmax=0.5)
         ax_T_diff.set_title("Change in T", fontsize=10, fontweight="bold")
@@ -806,125 +811,122 @@ def plot_agent_diagnostics(
         ax_T_diff.set_ylabel("From", fontsize=8)
         ax_T_diff.set_xticks(range(env.n_sites))
         ax_T_diff.set_yticks(range(env.n_sites))
-        plt.colorbar(im, ax=ax_T_diff, fraction=0.046, pad=0.04)
-        axes.append(ax_T_diff)
+        fig_trans.colorbar(im, ax=ax_T_diff, fraction=0.046, pad=0.04)
 
-        # True T for comparison
-        ax_T_true = fig.add_subplot(gs[5, 3])
+        ax_T_true = axes_trans[3]
         im = ax_T_true.imshow(env.transition_matrix, cmap="Blues", aspect="auto", vmin=0, vmax=1)
         ax_T_true.set_title("True T (Environment)", fontsize=10, fontweight="bold")
         ax_T_true.set_xlabel("To", fontsize=8)
         ax_T_true.set_ylabel("From", fontsize=8)
         ax_T_true.set_xticks(range(env.n_sites))
         ax_T_true.set_yticks(range(env.n_sites))
-        plt.colorbar(im, ax=ax_T_true, fraction=0.046, pad=0.04)
-        axes.append(ax_T_true)
+        fig_trans.colorbar(im, ax=ax_T_true, fraction=0.046, pad=0.04)
 
-    # ========== ROWS 6-7: SUMMARY STATISTICS ==========
+        fig_trans.suptitle("Transition Matrix Learning", fontsize=14, fontweight="bold")
+        fig_trans.tight_layout()
+        figures["transition_learning"] = (fig_trans, axes_trans)
 
-    # Agent visit duration distribution
-    ax_agent_visits = fig.add_subplot(gs[6, 0])
-    ax_agent_visits.hist(agent_visit_durations, bins=30, color="#3498DB", alpha=0.7, edgecolor="black")
-    ax_agent_visits.axvline(np.mean(agent_visit_durations), color="red", linestyle="--", linewidth=2,
-                           label=f"Mean: {np.mean(agent_visit_durations):.1f}")
-    ax_agent_visits.set_xlabel("Visit Duration (attempts)", fontsize=cfg.FONT_SIZE_LABEL)
-    ax_agent_visits.set_ylabel("Frequency", fontsize=cfg.FONT_SIZE_LABEL)
-    ax_agent_visits.set_title("Agent Visit Duration\n(time at site before switching)", fontsize=10, fontweight="bold")
-    ax_agent_visits.legend(fontsize=8)
-    ax_agent_visits.grid(True, alpha=0.3, axis="y")
-    axes.append(ax_agent_visits)
+    # ========== VISIT DURATION FIGURE ==========
+    fig_visit, ax_visit = plt.subplots(figsize=small_figsize, dpi=cfg.FIGURE_DPI)
+    ax_visit.hist(agent_visit_durations, bins=30, color="#3498DB", alpha=0.7, edgecolor="black")
+    ax_visit.axvline(np.mean(agent_visit_durations), color="red", linestyle="--", linewidth=2,
+                     label=f"Mean: {np.mean(agent_visit_durations):.1f}")
+    ax_visit.set_xlabel("Visit Duration (attempts)", fontsize=cfg.FONT_SIZE_LABEL)
+    ax_visit.set_ylabel("Frequency", fontsize=cfg.FONT_SIZE_LABEL)
+    ax_visit.set_title("Agent Visit Duration\n(time at site before switching)", fontsize=10, fontweight="bold")
+    ax_visit.legend(fontsize=8)
+    ax_visit.grid(True, alpha=0.3, axis="y")
+    fig_visit.tight_layout()
+    figures["visit_duration"] = (fig_visit, ax_visit)
 
-    # Environment dwell time distribution
-    ax_env_dwell = fig.add_subplot(gs[6, 1])
-    ax_env_dwell.hist(env_dwell_times, bins=30, color="#E67E22", alpha=0.7, edgecolor="black")
-    ax_env_dwell.axvline(np.mean(env_dwell_times), color="red", linestyle="--", linewidth=2,
-                        label=f"Mean: {np.mean(env_dwell_times):.1f}")
-    ax_env_dwell.set_xlabel("Dwell Time (attempts)", fontsize=cfg.FONT_SIZE_LABEL)
-    ax_env_dwell.set_ylabel("Frequency", fontsize=cfg.FONT_SIZE_LABEL)
-    ax_env_dwell.set_title("Environment Dwell Time\n(site remains active)", fontsize=10, fontweight="bold")
-    ax_env_dwell.legend(fontsize=8)
-    ax_env_dwell.grid(True, alpha=0.3, axis="y")
-    axes.append(ax_env_dwell)
+    # ========== DWELL TIME FIGURE ==========
+    fig_dwell, ax_dwell = plt.subplots(figsize=small_figsize, dpi=cfg.FIGURE_DPI)
+    ax_dwell.hist(env_dwell_times, bins=30, color="#E67E22", alpha=0.7, edgecolor="black")
+    ax_dwell.axvline(np.mean(env_dwell_times), color="red", linestyle="--", linewidth=2,
+                     label=f"Mean: {np.mean(env_dwell_times):.1f}")
+    ax_dwell.set_xlabel("Dwell Time (attempts)", fontsize=cfg.FONT_SIZE_LABEL)
+    ax_dwell.set_ylabel("Frequency", fontsize=cfg.FONT_SIZE_LABEL)
+    ax_dwell.set_title("Environment Dwell Time\n(site remains active)", fontsize=10, fontweight="bold")
+    ax_dwell.legend(fontsize=8)
+    ax_dwell.grid(True, alpha=0.3, axis="y")
+    fig_dwell.tight_layout()
+    figures["dwell_time"] = (fig_dwell, ax_dwell)
 
-    # Failure-to-reward ratio distribution
-    ax_fail_reward = fig.add_subplot(gs[6, 2])
+    # ========== FAILURE-TO-REWARD RATIO FIGURE ==========
+    fig_fail, ax_fail = plt.subplots(figsize=small_figsize, dpi=cfg.FIGURE_DPI)
     if len(failure_reward_ratios) > 0:
         # Cap ratios at 10 for visualization
         capped_ratios = [min(r, 10) for r in failure_reward_ratios]
-        ax_fail_reward.hist(capped_ratios, bins=30, color="#9B59B6", alpha=0.7, edgecolor="black")
-        ax_fail_reward.axvline(np.mean(failure_reward_ratios), color="red", linestyle="--", linewidth=2,
-                              label=f"Mean: {np.mean(failure_reward_ratios):.2f}")
-        ax_fail_reward.set_xlabel("Failures / Rewards (capped at 10)", fontsize=cfg.FONT_SIZE_LABEL)
-        ax_fail_reward.set_ylabel("Frequency", fontsize=cfg.FONT_SIZE_LABEL)
-        ax_fail_reward.set_title("Failure-to-Reward Ratio\n(per visit)", fontsize=10, fontweight="bold")
-        ax_fail_reward.legend(fontsize=8)
-        ax_fail_reward.grid(True, alpha=0.3, axis="y")
-    axes.append(ax_fail_reward)
+        ax_fail.hist(capped_ratios, bins=30, color="#9B59B6", alpha=0.7, edgecolor="black")
+        ax_fail.axvline(np.mean(failure_reward_ratios), color="red", linestyle="--", linewidth=2,
+                        label=f"Mean: {np.mean(failure_reward_ratios):.2f}")
+        ax_fail.set_xlabel("Failures / Rewards (capped at 10)", fontsize=cfg.FONT_SIZE_LABEL)
+        ax_fail.set_ylabel("Frequency", fontsize=cfg.FONT_SIZE_LABEL)
+        ax_fail.set_title("Failure-to-Reward Ratio\n(per visit)", fontsize=10, fontweight="bold")
+        ax_fail.legend(fontsize=8)
+        ax_fail.grid(True, alpha=0.3, axis="y")
+    fig_fail.tight_layout()
+    figures["failure_reward_ratio"] = (fig_fail, ax_fail)
 
-    # Reward rate distribution
-    ax_reward_dist = fig.add_subplot(gs[6, 3])
-    ax_reward_dist.hist(reward_rates, bins=20, color="#27AE60", alpha=0.7, edgecolor="black")
-    ax_reward_dist.axvline(mean_reward_rate, color="red", linestyle="--", linewidth=2,
-                          label=f"Mean: {mean_reward_rate:.3f}")
-    ax_reward_dist.set_xlabel("Reward Rate", fontsize=cfg.FONT_SIZE_LABEL)
-    ax_reward_dist.set_ylabel("Frequency", fontsize=cfg.FONT_SIZE_LABEL)
-    ax_reward_dist.set_title("Reward Rate Distribution\n(across runs)", fontsize=10, fontweight="bold")
-    ax_reward_dist.legend(fontsize=8)
-    ax_reward_dist.grid(True, alpha=0.3, axis="y")
-    axes.append(ax_reward_dist)
+    # ========== REWARD RATE FIGURE ==========
+    fig_rate, ax_rate = plt.subplots(figsize=small_figsize, dpi=cfg.FIGURE_DPI)
+    ax_rate.hist(reward_rates, bins=20, color="#27AE60", alpha=0.7, edgecolor="black")
+    ax_rate.axvline(mean_reward_rate, color="red", linestyle="--", linewidth=2,
+                    label=f"Mean: {mean_reward_rate:.3f}")
+    ax_rate.set_xlabel("Reward Rate", fontsize=cfg.FONT_SIZE_LABEL)
+    ax_rate.set_ylabel("Frequency", fontsize=cfg.FONT_SIZE_LABEL)
+    ax_rate.set_title("Reward Rate Distribution\n(across runs)", fontsize=10, fontweight="bold")
+    ax_rate.legend(fontsize=8)
+    ax_rate.grid(True, alpha=0.3, axis="y")
+    fig_rate.tight_layout()
+    figures["reward_rate"] = (fig_rate, ax_rate)
 
-    # Cumulative reward trajectory
-    ax_cumulative = fig.add_subplot(gs[7, :2])
+    # ========== CUMULATIVE REWARD FIGURE ==========
+    fig_cumul, ax_cumul = plt.subplots(figsize=default_figsize, dpi=cfg.FIGURE_DPI)
     cumulative_rewards = np.cumsum(all_rewards, axis=1)
     mean_cumulative = cumulative_rewards.mean(axis=0)
     std_cumulative = cumulative_rewards.std(axis=0)
     attempts_range = np.arange(n_attempts)
 
-    ax_cumulative.plot(attempts_range, mean_cumulative, color="#27AE60", linewidth=2, label="Mean")
-    ax_cumulative.fill_between(
+    ax_cumul.plot(attempts_range, mean_cumulative, color="#27AE60", linewidth=2, label="Mean")
+    ax_cumul.fill_between(
         attempts_range,
         mean_cumulative - std_cumulative,
         mean_cumulative + std_cumulative,
         alpha=0.3,
         color="#27AE60",
-        label="±1 SD",
+        label="+/- 1 SD",
     )
-    ax_cumulative.set_xlabel("Attempt", fontsize=cfg.FONT_SIZE_LABEL)
-    ax_cumulative.set_ylabel("Cumulative Rewards", fontsize=cfg.FONT_SIZE_LABEL)
-    ax_cumulative.set_title("Cumulative Reward Trajectory", fontsize=cfg.FONT_SIZE_TITLE, fontweight="bold")
-    ax_cumulative.legend(fontsize=8)
-    ax_cumulative.grid(True, alpha=0.3)
-    axes.append(ax_cumulative)
+    ax_cumul.set_xlabel("Attempt", fontsize=cfg.FONT_SIZE_LABEL)
+    ax_cumul.set_ylabel("Cumulative Rewards", fontsize=cfg.FONT_SIZE_LABEL)
+    ax_cumul.set_title("Cumulative Reward Trajectory", fontsize=cfg.FONT_SIZE_TITLE, fontweight="bold")
+    ax_cumul.legend(fontsize=8)
+    ax_cumul.grid(True, alpha=0.3)
+    fig_cumul.tight_layout()
+    figures["cumulative_reward"] = (fig_cumul, ax_cumul)
 
-    # Site selection frequency
-    ax_site_freq = fig.add_subplot(gs[7, 2:])
+    # ========== SITE FREQUENCY FIGURE ==========
+    fig_freq, ax_freq = plt.subplots(figsize=small_figsize, dpi=cfg.FIGURE_DPI)
     site_visits = np.zeros(env.n_sites)
     for history in all_histories:
         for site in range(env.n_sites):
             site_visits[site] += (history["attempt"] == site).sum()
     site_visits = site_visits / (n_runs * n_attempts)
 
-    ax_site_freq.bar(range(env.n_sites), site_visits, color="#3498DB", alpha=0.7, edgecolor="black", width=0.6)
-    ax_site_freq.axhline(1.0 / env.n_sites, color="red", linestyle="--", linewidth=1, alpha=0.5,
-                        label=f"Uniform: {1.0/env.n_sites:.3f}")
-    ax_site_freq.set_xlabel("Site", fontsize=cfg.FONT_SIZE_LABEL)
-    ax_site_freq.set_ylabel("Visit Frequency", fontsize=cfg.FONT_SIZE_LABEL)
-    ax_site_freq.set_title("Agent Site Selection Frequency", fontsize=cfg.FONT_SIZE_TITLE, fontweight="bold")
-    ax_site_freq.set_xticks(range(env.n_sites))
-    ax_site_freq.legend(fontsize=8)
-    ax_site_freq.grid(True, alpha=0.3, axis="y")
-    axes.append(ax_site_freq)
+    ax_freq.bar(range(env.n_sites), site_visits, color="#3498DB", alpha=0.7, edgecolor="black", width=0.6)
+    ax_freq.axhline(1.0 / env.n_sites, color="red", linestyle="--", linewidth=1, alpha=0.5,
+                    label=f"Uniform: {1.0/env.n_sites:.3f}")
+    ax_freq.set_xlabel("Site", fontsize=cfg.FONT_SIZE_LABEL)
+    ax_freq.set_ylabel("Visit Frequency", fontsize=cfg.FONT_SIZE_LABEL)
+    ax_freq.set_title("Agent Site Selection Frequency", fontsize=cfg.FONT_SIZE_TITLE, fontweight="bold")
+    ax_freq.set_xticks(range(env.n_sites))
+    ax_freq.legend(fontsize=8)
+    ax_freq.grid(True, alpha=0.3, axis="y")
+    fig_freq.tight_layout()
+    figures["site_frequency"] = (fig_freq, ax_freq)
 
-    # Overall title
-    fig.suptitle(
-        f"Comprehensive Agent Diagnostics: {type(agent).__name__} in {env.n_sites}-site Environment",
-        fontsize=16,
-        fontweight="bold",
-        y=0.995,
-    )
-
-    print(f"Complete! Mean reward rate: {mean_reward_rate:.4f} ± {std_reward_rate:.4f}")
+    print(f"Complete! Mean reward rate: {mean_reward_rate:.4f} +/- {std_reward_rate:.4f}")
     print(f"Mean agent visit duration: {np.mean(agent_visit_durations):.2f} attempts")
     print(f"Mean failure-to-reward ratio: {np.mean(failure_reward_ratios):.3f}" if failure_reward_ratios else "")
 
-    return fig, axes
+    return figures

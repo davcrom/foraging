@@ -9,11 +9,14 @@ from foraging.utils import plot_agent_diagnostics
 
 if __name__ == "__main__":
     # Create environment and agent
-    env = RestlessBanditEnv(n_sites=3, seed=42)
-    agent = BayesianForagingAgent(n_sites=3, seed=43)
+    n_sites = 3
+    env = RestlessBanditEnv(n_sites=n_sites, transition_matrix='cyclic', p_stay=0.9, seed=42)
+    agent = BayesianForagingAgent(n_sites=n_sites, seed=43,
+    g_reward=0.9, g_fail=0.9, beta=0.8, T_alpha_0=0.5,
+    )
 
     print("="*60)
-    print("BayesianForagingAgent v2.0 - 3-Site Diagnostic Test")
+    print("BayesianForagingAgent Diagnostic Display")
     print("="*60)
     print(f"\nEnvironment: {env.n_sites} sites, p_stay={env.p_stay}, p_active={env.p_active}")
     print(f"Agent: alpha_0={agent.alpha_0}, beta={agent.beta}")
@@ -21,18 +24,20 @@ if __name__ == "__main__":
           f"transitions={agent.thompson_sampling_transitions}")
     print()
 
-    # Run diagnostics
-    fig, axes = plot_agent_diagnostics(
+    # Run diagnostics - returns dict of individual figures
+    figures = plot_agent_diagnostics(
         env,
         agent,
         n_runs=10,
         n_attempts=500,
     )
 
-    # Save figure
-    output_file = "bayesian_agent_3site_diagnostics.png"
-    fig.savefig(output_file, dpi=150, bbox_inches="tight")
-    print(f"\nFigure saved to: {output_file}")
+    # Save individual figures
+    output_prefix = "bayesian_agent_3site"
+    for name, (fig, ax) in figures.items():
+        output_file = f"{output_prefix}_{name}.png"
+        fig.savefig(output_file, dpi=150, bbox_inches="tight")
+        print(f"Saved: {output_file}")
 
-    # Show plot
+    # Show all plots
     plt.show()
