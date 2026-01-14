@@ -1,16 +1,16 @@
 # Agent Team Status
 
-**Last Updated**: 2026-01-05
-**Current Phase**: Implementation Complete (BayesianForagingAgent v1.1)
+**Last Updated**: 2026-01-14
+**Current Phase**: Implementation Complete (Environment Config Visualization)
 **Waiting On**: None
 
 ## Agent Status
 
 | Agent | Status | Current/Last Task |
 |-------|--------|-------------------|
-| Researcher | Complete | Reviewed Bayesian agent, added AC10-AC21 |
-| QC Engineer | Complete | Added 37 new tests (72 total passing) |
-| Lead Developer | Complete | Implemented parameter validation and edge cases |
+| Researcher | Complete | Created environment_config_visualization_spec.md |
+| QC Engineer | Complete | Added 12 tests for plot_emission_grid (122 total passing) |
+| Lead Developer | Complete | Implemented plot_emission_grid and plot_environment_config.py |
 
 ## Completed
 
@@ -22,6 +22,8 @@
 - Parameter validation (tau, alpha_0, T_alpha_0, x_decay)
 - Temperature edge cases (beta=0 greedy, numerical stability)
 - 72 unit tests passing for BayesianForagingAgent
+- plot_emission_grid() visualization function
+- plot_environment_config.py script (8-site, two-subset environment)
 
 ## Deliverables
 
@@ -36,3 +38,9 @@
 - `.agents/specs/bayesian_foraging_agent_spec.md` (v1.1)
 - `src/foraging/agents/bayesian.py`
 - `tests/unit/agents/test_bayesian_agent.py`
+
+**Environment Config Visualization** (complete):
+- `.agents/specs/environment_config_visualization_spec.md`
+- `src/foraging/utils/visualization.py` (added plot_emission_grid)
+- `tests/unit/utils/test_visualization.py`
+- `scripts/plot_environment_config.py`

@@ -4,6 +4,7 @@ This module provides functions to visualize:
 - Single environment state as a polygon with sites as vertices
 - World state over time as a matrix heatmap
 - Session history as a matrix with agent choices
+- Emission probability structure across states
 """
 
 from __future__ import annotations
@@ -930,3 +931,117 @@ def plot_agent_diagnostics(
     print(f"Mean failure-to-reward ratio: {np.mean(failure_reward_ratios):.3f}" if failure_reward_ratios else "")
 
     return figures
+
+
+def plot_emission_grid(
+    env: RestlessBanditEnv,
+    ax: Axes | None = None,
+    figsize: tuple[float, float] | None = None,
+    title: str | None = None,
+    **kwargs,
+) -> tuple[Figure, Axes]:
+    """Visualize emission probability structure of a RestlessBanditEnv.
+
+    Each hidden state defines a Bernoulli reward distribution at each site.
+    For state s (site s active):
+    - Site s: P(reward=1) = p_active (high)
+    - Sites j ≠ s: P(reward=1) = p_inactive (low)
+
+    Creates an n×n heatmap where:
+    - Rows: States (which site is active)
+    - Columns: Sites
+    - Cell values: P(reward=1 | state, site)
+
+    Parameters
+    ----------
+    env : RestlessBanditEnv
+        The environment to visualize.
+    ax : Axes or None
+        Matplotlib axes to plot on. If None, creates new figure.
+    figsize : tuple or None
+        Figure size. If None, uses config default.
+    title : str or None
+        Plot title. If None, auto-generates.
+    **kwargs
+        Additional keyword arguments:
+        - cmap: Colormap (default: "YlOrRd")
+        - annotate: Whether to show probability values in cells (default: True)
+
+    Returns
+    -------
+    fig : Figure
+        Matplotlib figure.
+    ax : Axes
+        Matplotlib axes.
+
+    Examples
+    --------
+    >>> from foraging.environments import RestlessBanditEnv
+    >>> from foraging.utils import plot_emission_grid
+    >>> env = RestlessBanditEnv(n_sites=4, p_active=0.8, p_inactive=0.1)
+    >>> fig, ax = plot_emission_grid(env)
+    >>> plt.show()
+    """
+    _check_bandit_env(env)
+
+    n_sites = env.n_sites
+    p_active = env.p_active
+    p_inactive = env.p_inactive
+
+    # Build emission probability matrix
+    # E[i,j] = P(reward=1 | state=i, site=j)
+    emission_matrix = np.full((n_sites, n_sites), p_inactive)
+    np.fill_diagonal(emission_matrix, p_active)
+
+    # Get configuration
+    cmap = kwargs.get("cmap", "YlOrRd")
+    annotate = kwargs.get("annotate", True)
+    figsize = figsize or cfg.FIGURE_SIZE
+
+    # Create figure if needed
+    if ax is None:
+        fig, ax = plt.subplots(figsize=figsize, dpi=cfg.FIGURE_DPI)
+    else:
+        fig = ax.figure
+
+    # Plot heatmap
+    im = ax.imshow(
+        emission_matrix,
+        cmap=cmap,
+        aspect="equal",
+        vmin=0,
+        vmax=1,
+        interpolation="nearest",
+    )
+
+    # Add colorbar
+    cbar = fig.colorbar(im, ax=ax, shrink=0.8)
+    cbar.set_label("P(reward=1)", fontsize=cfg.FONT_SIZE_LABEL)
+
+    # Annotate cells with probability values
+    if annotate:
+        for i in range(n_sites):
+            for j in range(n_sites):
+                value = emission_matrix[i, j]
+                # Use white text on dark cells, black on light
+                text_color = "white" if value > 0.5 else "black"
+                ax.text(
+                    j, i, f"{value:.2f}",
+                    ha="center", va="center",
+                    fontsize=8, color=text_color,
+                )
+
+    # Axis labels and ticks
+    ax.set_xticks(range(n_sites))
+    ax.set_yticks(range(n_sites))
+    ax.set_xticklabels(range(n_sites), fontsize=cfg.FONT_SIZE_TICK)
+    ax.set_yticklabels(range(n_sites), fontsize=cfg.FONT_SIZE_TICK)
+    ax.set_xlabel("Site", fontsize=cfg.FONT_SIZE_LABEL)
+    ax.set_ylabel("State (active site)", fontsize=cfg.FONT_SIZE_LABEL)
+
+    # Title
+    if title is None:
+        title = f"Emission Probabilities (p_active={p_active}, p_inactive={p_inactive})"
+    ax.set_title(title, fontsize=cfg.FONT_SIZE_TITLE)
+
+    return fig, ax
