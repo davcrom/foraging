@@ -144,19 +144,20 @@ def plot_session(choices, rewards, active_sites, n_sites: int, n_display: int):
     """
     n_trials = min(len(choices), n_display)
 
-    # Create figure - vertical orientation
+    # Create figure - vertical orientation (narrow)
     fig_height = max(6, n_trials / 80)
-    fig, ax = plt.subplots(figsize=(4, fig_height), dpi=100)
+    fig, ax = plt.subplots(figsize=(2.67, fig_height), dpi=100)
 
     # Build active site matrix for background
     active_matrix = np.zeros((n_trials, n_sites))
     for t in range(n_trials):
         active_matrix[t, active_sites[t]] = 1
 
-    # Colormap: white to light green for active site background
-    cmap_bg = mcolors.LinearSegmentedColormap.from_list("white_green", ["white", "#90EE90"])
+    # Colormap: white to green for active site background (matches env config)
+    cmap_bg = mcolors.LinearSegmentedColormap.from_list("white_green", ["white", "green"])
 
     # Plot active site background
+    # Explicit extent ensures cell (t, s) is centered at coordinates (s, t)
     ax.imshow(
         active_matrix,
         aspect="auto",
@@ -164,14 +165,16 @@ def plot_session(choices, rewards, active_sites, n_sites: int, n_display: int):
         interpolation="nearest",
         vmin=0,
         vmax=1,
+        origin="upper",
+        extent=[-0.5, n_sites - 0.5, n_trials - 0.5, -0.5],
     )
 
-    # Draw choice boxes
+    # Draw choice boxes (aligned with cell boundaries)
     for t in range(n_trials):
         site = choices[t]
         rect = Rectangle(
-            (site - 0.4, t - 0.4),
-            0.8, 0.8,
+            (site - 0.5, t - 0.5),
+            1.0, 1.0,
             fill=False,
             edgecolor="black",
             linewidth=2,
@@ -209,6 +212,7 @@ def plot_session(choices, rewards, active_sites, n_sites: int, n_display: int):
     ax.set_xticks([])
     ax.set_yticks([])
     ax.set_xlim(-0.5, n_sites + 0.8)
+    ax.set_ylim(n_trials - 0.5, -0.5)  # Match extent, y inverted for origin='upper'
     ax.set_title("Session", fontsize=14, fontweight="bold")
 
     fig.tight_layout()
@@ -236,7 +240,7 @@ def plot_transition_matrices(T_env, T_agent_init, T_agent_final, log_scale=False
     axes : array of Axes
         Matplotlib axes.
     """
-    fig, axes = plt.subplots(1, 3, figsize=(6, 2), dpi=100)
+    fig, axes = plt.subplots(1, 3, figsize=(6, 1.75), dpi=100)
 
     # Colormap: white at 0, blue at 1
     cmap = mcolors.LinearSegmentedColormap.from_list("white_blue", ["white", "steelblue"])
