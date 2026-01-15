@@ -41,6 +41,7 @@ SHOW_FIGURES = True
 
 # Visualization options
 LOG_TRANSITION = True  # Plot log transition probabilities to reveal structure
+POLYGON_STATE = 0      # Which state to display in the polygon figure
 
 # ============================================================================
 # END CONFIGURATION
@@ -186,7 +187,7 @@ def plot_transition_matrix(T, log_scale=False):
     """
     n_sites = T.shape[0]
 
-    fig, ax = plt.subplots(figsize=(4, 3.5), dpi=100)
+    fig, ax = plt.subplots(figsize=(2, 1.75), dpi=100)
 
     # Colormap: white at 0, blue at 1
     cmap = mcolors.LinearSegmentedColormap.from_list("white_blue", ["white", "steelblue"])
@@ -244,7 +245,7 @@ def plot_emission_grid(env):
     emission_matrix = np.full((n_sites, n_sites), p_inactive)
     np.fill_diagonal(emission_matrix, p_active)
 
-    fig, ax = plt.subplots(figsize=(4, 3.5), dpi=100)
+    fig, ax = plt.subplots(figsize=(2, 1.75), dpi=100)
 
     # Colormap: white at 0, orange/red at 1
     cmap = mcolors.LinearSegmentedColormap.from_list("white_orange", ["white", "orangered"])
@@ -267,6 +268,107 @@ def plot_emission_grid(env):
     cbar = fig.colorbar(im, ax=ax, shrink=0.8, pad=0.02)
     cbar.set_label("P(reward)", fontsize=12)
     cbar.set_ticks([0, 1])
+
+    fig.tight_layout()
+    return fig, ax
+
+
+def plot_state_polygon(env, state: int):
+    """Plot environment state as a polygon with reward probabilities.
+
+    Each vertex represents a site, with fill color indicating P(reward=1)
+    for that site in the given state. Text beside each site shows the
+    reward distribution.
+
+    Parameters
+    ----------
+    env : RestlessBanditEnv
+        The environment.
+    state : int
+        Which state to display (0 to n_sites-1).
+
+    Returns
+    -------
+    fig : Figure
+        Matplotlib figure.
+    ax : Axes
+        Matplotlib axes.
+    """
+    from matplotlib.patches import Polygon, Circle
+
+    n_sites = env.n_sites
+    p_active = env.p_active
+    p_inactive = env.p_inactive
+
+    fig, ax = plt.subplots(figsize=(2, 2), dpi=100)
+
+    # Calculate vertex positions (regular polygon)
+    radius = 1.0
+    angles = np.linspace(0, 2 * np.pi, n_sites, endpoint=False)
+    # Rotate so site 0 is at top
+    angles = angles - np.pi / 2
+    x = radius * np.cos(angles)
+    y = radius * np.sin(angles)
+
+    # Draw polygon edges
+    polygon_verts = np.column_stack([x, y])
+    polygon = Polygon(
+        polygon_verts,
+        closed=True,
+        fill=False,
+        edgecolor="gray",
+        linewidth=1.5,
+        zorder=1,
+    )
+    ax.add_patch(polygon)
+
+    # Colormap: white (0) to green (1)
+    cmap = mcolors.LinearSegmentedColormap.from_list("white_green", ["white", "green"])
+
+    # Draw sites as circles with fill based on reward probability
+    for i in range(n_sites):
+        # Get reward probability for this site in the given state
+        p_reward = p_active if i == state else p_inactive
+
+        # Draw circle
+        circle = Circle(
+            (x[i], y[i]),
+            radius=0.12,
+            facecolor=cmap(p_reward),
+            edgecolor="black",
+            linewidth=1.5,
+            zorder=3,
+        )
+        ax.add_patch(circle)
+
+        # Add reward distribution text beside active sites only
+        if p_reward > 0:
+            # Position text further out from center
+            text_radius = 1.45
+            text_x = text_radius * np.cos(angles[i])
+            text_y = text_radius * np.sin(angles[i])
+
+            # Format probability nicely
+            if p_reward == 1:
+                p_str = "1"
+            else:
+                p_str = f"{p_reward:.1f}"
+
+            ax.text(
+                text_x, text_y,
+                f"P(reward) ~ Bernoulli({p_str})",
+                ha="center", va="center",
+                fontsize=9,
+                zorder=5,
+            )
+
+    # Set axis properties
+    margin = 0.8
+    ax.set_xlim(-radius - margin, radius + margin)
+    ax.set_ylim(-radius - margin, radius + margin)
+    ax.set_aspect("equal")
+    ax.axis("off")
+    ax.set_title(f"Environment state {state}", fontsize=14, fontweight="bold")
 
     fig.tight_layout()
     return fig, ax
@@ -314,6 +416,10 @@ def main():
     print("Creating emission grid plot...")
     fig3, ax3 = plot_emission_grid(env)
     figures["emission_grid"] = fig3
+
+    print(f"Creating state polygon plot (state {POLYGON_STATE})...")
+    fig4, ax4 = plot_state_polygon(env, POLYGON_STATE)
+    figures["state_polygon"] = fig4
 
     if SAVE_FIGURES:
         for name, fig in figures.items():
