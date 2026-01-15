@@ -574,6 +574,95 @@ class TestStateSerialization:
         np.testing.assert_array_equal(agent1._pi_previous, agent2._pi_previous)
 
 
+class TestTransitionDecay:
+    """Tests for transition matrix decay (AC33-36)."""
+
+    def test_T_decay_default(self):
+        """Test T_decay defaults to 1.0."""
+        agent = BayesianForagingAgent(n_sites=3, seed=42)
+        assert agent.T_decay == 1.0
+
+    def test_T_decay_causes_decay(self):
+        """Test T_decay < 1 causes decay toward T_alpha_0 in observe() (AC33)."""
+        T_alpha_0 = 1.0
+        T_decay = 0.9
+        agent = BayesianForagingAgent(
+            n_sites=2, T_alpha_0=T_alpha_0, T_decay=T_decay, seed=42
+        )
+
+        # Manually set T_alpha to something different from prior
+        agent.T_alpha = np.array([[5.0, 3.0], [2.0, 6.0]])
+        original_T_alpha = agent.T_alpha.copy()
+
+        # Observe should apply decay before updating
+        agent._pi_previous = np.array([1.0, 0.0])  # Set prev site to 0
+        agent.observe(1, 0)  # Observe site 1, no reward
+
+        # Expected: T_alpha_0 + T_decay * (original - T_alpha_0), then +1 at [0,1]
+        expected = T_alpha_0 + T_decay * (original_T_alpha - T_alpha_0)
+        expected[0, 1] += 1.0  # The update
+
+        np.testing.assert_allclose(agent.T_alpha, expected, rtol=1e-10)
+
+    def test_no_T_decay_when_one(self):
+        """Test T_decay=1 means no decay (AC34)."""
+        agent = BayesianForagingAgent(
+            n_sites=2, T_alpha_0=1.0, T_decay=1.0, seed=42
+        )
+
+        # Set T_alpha to something different
+        agent.T_alpha = np.array([[5.0, 3.0], [2.0, 6.0]])
+        original_T_alpha = agent.T_alpha.copy()
+
+        agent._pi_previous = np.array([1.0, 0.0])
+        agent.observe(1, 0)
+
+        # Only the update should happen, no decay
+        expected = original_T_alpha.copy()
+        expected[0, 1] += 1.0
+
+        np.testing.assert_array_equal(agent.T_alpha, expected)
+
+    def test_T_decay_validation(self):
+        """Test T_decay ∈ [0, 1] required (AC35)."""
+        with pytest.raises(ValueError, match="T_decay"):
+            BayesianForagingAgent(n_sites=3, T_decay=-0.1)
+        with pytest.raises(ValueError, match="T_decay"):
+            BayesianForagingAgent(n_sites=3, T_decay=1.1)
+
+        # Boundaries should work
+        BayesianForagingAgent(n_sites=3, T_decay=0.0)
+        BayesianForagingAgent(n_sites=3, T_decay=1.0)
+
+    def test_T_decay_formula(self):
+        """Test decay formula: T_alpha = T_alpha_0 + T_decay * (T_alpha - T_alpha_0) (AC36)."""
+        T_alpha_0 = 2.0
+        T_decay = 0.5
+        agent = BayesianForagingAgent(
+            n_sites=2, T_alpha_0=T_alpha_0, T_decay=T_decay, seed=42
+        )
+
+        # Set T_alpha
+        agent.T_alpha = np.array([[10.0, 4.0], [6.0, 8.0]])
+
+        # Expected after decay (before update):
+        # T_alpha_0 + 0.5 * (T_alpha - T_alpha_0)
+        # = 2.0 + 0.5 * ([10,4;6,8] - 2.0)
+        # = 2.0 + 0.5 * [8,2;4,6]
+        # = 2.0 + [4,1;2,3]
+        # = [6,3;4,5]
+        expected_after_decay = np.array([[6.0, 3.0], [4.0, 5.0]])
+
+        agent._pi_previous = np.array([1.0, 0.0])
+        agent.observe(0, 0)
+
+        # After observe: decay applied, then +1 at [0,0]
+        expected = expected_after_decay.copy()
+        expected[0, 0] += 1.0
+
+        np.testing.assert_allclose(agent.T_alpha, expected, rtol=1e-10)
+
+
 class TestIntegration:
     """Integration tests with RestlessBanditEnv (AC9)."""
 

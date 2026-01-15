@@ -30,41 +30,45 @@ def act(self) -> int:
     return self._rng.choice(self.n_sites, p=p)
 
 def observe(self, site: int, reward: int):
-    # Step 1: Update transition matrix T_alpha[prev_site, site]
+    # Step 1: Apply transition decay (before update)
+    if self.T_decay < 1.0:
+        self.T_alpha = self.T_alpha_0 + self.T_decay * (self.T_alpha - self.T_alpha_0)
+
+    # Step 2: Update transition matrix T_alpha[prev_site, site]
     prev_site = np.argmax(self._pi_previous)
     self.T_alpha[prev_site, site] += 1.0
 
-    # Step 2: Integrate-and-reset evidence update
+    # Step 3: Integrate-and-reset evidence update
     if reward:
         self.x[site] = self.g_reward * self.x[site] + self.c_reward
     else:
         self.x[site] = self.g_fail * self.x[site] + self.c_fail
 
-    # Step 3: Apply lower bound (no negative evidence)
+    # Step 4: Apply lower bound (no negative evidence)
     self.x = np.maximum(0, self.x)
 
-    # Step 4: Apply optional transform to get usable evidence
+    # Step 5: Apply optional transform to get usable evidence
     if self.evidence_transform is not None:
         evidence = self.evidence_transform(self.x)
     else:
         evidence = self.x
 
-    # Step 5: Compute Dirichlet posterior over site activity
+    # Step 6: Compute Dirichlet posterior over site activity
     alpha = self.alpha_0 + evidence
 
-    # Step 6: Sample or compute mean of activity distribution
+    # Step 7: Sample or compute mean of activity distribution
     if self.thompson_sampling_belief:
         pi = self._rng.dirichlet(alpha)
     else:
         pi = alpha / alpha.sum()
 
-    # Step 7: Sample or compute mean of transition matrix
+    # Step 8: Sample or compute mean of transition matrix
     if self.thompson_sampling_transitions:
         T = self.sample_T()
     else:
         T = self.expected_T
 
-    # Step 8: Forward prediction: belief[j] = Σᵢ T[i,j] × π[i]
+    # Step 9: Forward prediction: belief[j] = Σᵢ T[i,j] × π[i]
     self.belief = T.T @ pi
 ```
 
@@ -110,6 +114,7 @@ Where T[i,j] is the probability that site j becomes active given site i was acti
 | `c_fail` | float | 0.0 | Evidence increment on failure |
 | `alpha_0` | float | 0.1 | Dirichlet prior concentration (fixed) |
 | `T_alpha_0` | float | 1.0 | Transition prior concentration (fixed) |
+| `T_decay` | float | 1.0 | Transition evidence decay rate [0, 1] |
 | `beta` | float | 1.0 | Softmax temperature (0=greedy, >1=explore) |
 | `thompson_sampling_belief` | bool | True | Sample π ~ Dirichlet vs E[π] |
 | `thompson_sampling_transitions` | bool | True | Sample T ~ Dirichlet vs E[T] |
@@ -187,11 +192,15 @@ class BayesianForagingAgent(BaseForagingAgent):
 ### Transition Learning
 - [ ] AC31: Only T_alpha[prev_site, site] updated (single entry)
 - [ ] AC32: prev_site = argmax(_pi_previous)
+- [ ] AC33: T_decay < 1 causes decay toward T_alpha_0 in observe()
+- [ ] AC34: T_decay=1 means no decay (default)
+- [ ] AC35: T_decay ∈ [0, 1] required
+- [ ] AC36: Decay formula: T_alpha = T_alpha_0 + T_decay * (T_alpha - T_alpha_0)
 
 ### Evidence Transform
-- [ ] AC33: evidence_transform=None uses identity
-- [ ] AC34: Custom transform applied to x vector
-- [ ] AC35: Transform output used for α computation
+- [ ] AC37: evidence_transform=None uses identity
+- [ ] AC38: Custom transform applied to x vector
+- [ ] AC39: Transform output used for α computation
 
 ## Implementation Notes
 

@@ -35,6 +35,8 @@ class BayesianForagingAgent(BaseForagingAgent):
         Dirichlet prior concentration (fixed).
     T_alpha_0 : float, default=1.0
         Transition prior concentration (fixed).
+    T_decay : float, default=1.0
+        Transition evidence decay rate [0, 1]. Applied in observe().
     beta : float, default=1.0
         Softmax temperature (0=greedy, >1=explore).
     thompson_sampling_belief : bool, default=True
@@ -58,6 +60,7 @@ class BayesianForagingAgent(BaseForagingAgent):
         c_fail: float = 0.0,
         alpha_0: float = 0.1,
         T_alpha_0: float = 1.0,
+        T_decay: float = 1.0,
         beta: float = 1.0,
         thompson_sampling_belief: bool = True,
         thompson_sampling_transitions: bool = True,
@@ -72,6 +75,8 @@ class BayesianForagingAgent(BaseForagingAgent):
             raise ValueError(f"alpha_0 must be > 0, got {alpha_0}")
         if T_alpha_0 <= 0:
             raise ValueError(f"T_alpha_0 must be > 0, got {T_alpha_0}")
+        if not 0 <= T_decay <= 1:
+            raise ValueError(f"T_decay must be in [0, 1], got {T_decay}")
         if not 0 <= evidence_decay <= 1:
             raise ValueError(
                 f"evidence_decay must be in [0, 1], got {evidence_decay}"
@@ -91,6 +96,7 @@ class BayesianForagingAgent(BaseForagingAgent):
         # Dirichlet parameters
         self.alpha_0 = alpha_0
         self.T_alpha_0 = T_alpha_0
+        self.T_decay = T_decay
 
         # Decision parameters
         self.beta = beta
@@ -194,6 +200,10 @@ class BayesianForagingAgent(BaseForagingAgent):
         """
         if not 0 <= site < self.n_sites:
             raise ValueError(f"Site {site} out of range [0, {self.n_sites})")
+
+        # Apply transition decay (before update)
+        if self.T_decay < 1.0:
+            self.T_alpha = self.T_alpha_0 + self.T_decay * (self.T_alpha - self.T_alpha_0)
 
         # Update transition matrix (single entry)
         prev_site = np.argmax(self._pi_previous)
