@@ -1,6 +1,6 @@
 # Bayesian Foraging Toolbox
 
-A scientifically rigorous Python toolbox for Bayesian reinforcement learning in foraging contexts, with initial focus on multi-armed bandit problems.
+A Python toolbox for Bayesian reinforcement learning in foraging contexts, with initial focus on multi-armed bandit problems.
 
 ## Features
 
